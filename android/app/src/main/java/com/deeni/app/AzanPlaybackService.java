@@ -44,6 +44,7 @@ public class AzanPlaybackService extends Service {
     private boolean fajrFollowupStarted;
     private boolean adhanStarted;
     private Uri fallbackAdhan;
+    private Intent queuedIqama;
     private String activePrayerKey;
     private long scheduledAtMillis;
 
@@ -59,9 +60,20 @@ public class AzanPlaybackService extends Service {
             return START_NOT_STICKY;
         }
 
-        // A second alarm can reach the same Service instance while a previous
-        // recording is still playing. Release the old player and callbacks first
-        // so that overlapping audio and stale timeout callbacks cannot accumulate.
+        String incomingKey = intent == null ? null : intent.getStringExtra("key");
+        if (failSafeHandler != null && AzanScheduler.announcementLeadMillis(activePrayerKey) > 0
+                && incomingKey != null && incomingKey.startsWith("iqama_")) {
+            // A short iqama interval must not interrupt the adhan or its closing dua.
+            queuedIqama = new Intent(intent);
+            return START_NOT_STICKY;
+        }
+
+        queuedIqama = null;
+        beginPlayback(intent);
+        return START_NOT_STICKY;
+    }
+
+    private void beginPlayback(Intent intent) {
         releasePlaybackResources();
 
         fajrFollowupStarted = false;
@@ -83,15 +95,14 @@ public class AzanPlaybackService extends Service {
         Uri adhan = resolveUri(soundType, source);
         if (adhan == null) adhan = fallbackAdhan;
         if (adhan == null) {
-            stopSelfSafely();
-            return START_NOT_STICKY;
+            finishPlayback();
+            return;
         }
         acquireWakeLock();
         failSafeHandler = new Handler(Looper.getMainLooper());
-        failSafeRunnable = this::stopSelfSafely;
+        failSafeRunnable = this::finishPlayback;
         failSafeHandler.postDelayed(failSafeRunnable, MAX_DURATION_MS);
         playPrayerSequence(adhan);
-        return START_NOT_STICKY;
     }
 
     private void playPrayerSequence(Uri adhan) {
@@ -172,7 +183,7 @@ public class AzanPlaybackService extends Service {
             return;
         }
         Log.w("AzanPlayback", "No playable local adhan recording");
-        stopSelfSafely();
+        finishPlayback();
     }
 
     /**
@@ -231,26 +242,28 @@ public class AzanPlaybackService extends Service {
         if (!"fajr".equals(activePrayerKey) && !"dhuhr".equals(activePrayerKey)
                 && !"asr".equals(activePrayerKey) && !"maghrib".equals(activePrayerKey)
                 && !"isha".equals(activePrayerKey)) {
-            stopSelfSafely();
+            finishPlayback();
             return;
         }
         Uri dua = resolveUri("bundled", "post_adhan_dua");
         if (dua == null) {
-            stopSelfSafely();
+            finishPlayback();
             return;
         }
         try {
             preparePlayer(dua);
-            mediaPlayer.setOnCompletionListener(player -> stopSelfSafely());
+            mediaPlayer.setOnCompletionListener(player -> {
+                if (player == mediaPlayer) finishPlayback();
+            });
             mediaPlayer.setOnErrorListener((player, what, extra) -> {
-                stopSelfSafely();
+                if (player == mediaPlayer) finishPlayback();
                 return true;
             });
             failSafeHandler.removeCallbacks(failSafeRunnable);
             failSafeHandler.postDelayed(failSafeRunnable, mediaPlayer.getDuration() + 5000L);
             mediaPlayer.start();
         } catch (Exception error) {
-            stopSelfSafely();
+            finishPlayback();
         }
     }
 
@@ -345,7 +358,18 @@ public class AzanPlaybackService extends Service {
         }
     }
 
+    private void finishPlayback() {
+        Intent next = queuedIqama;
+        queuedIqama = null;
+        if (next != null) {
+            beginPlayback(next);
+        } else {
+            stopSelfSafely();
+        }
+    }
+
     private void stopSelfSafely() {
+        queuedIqama = null;
         releasePlaybackResources();
         try {
             stopForeground(true);

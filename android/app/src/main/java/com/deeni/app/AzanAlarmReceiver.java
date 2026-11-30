@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.os.Build;
+import android.util.Log;
 
 /**
  * دفعة ٦٣: بيستقبل منبّه الأذان الدقيق (AlarmManager) وقت دخول وقت الصلاة فعليًا، ويبدأ خدمة تشغيل
@@ -26,25 +27,21 @@ public class AzanAlarmReceiver extends BroadcastReceiver {
         if (alarmKey == null || alarmKey.isEmpty() || alarmKey.startsWith("reminder_")) return;
         long now = System.currentTimeMillis();
         long scheduled = intent.getLongExtra("scheduledAtMillis", 0L);
-        if (scheduled > 0L && now >= scheduled && now - scheduled <= 30000L) {
+        long maxDelay = AzanScheduler.announcementLeadMillis(alarmKey) > 0 ? 120000L : 30000L;
+        if (scheduled > 0L && now >= scheduled && now - scheduled <= maxDelay) {
             SharedPreferences guard = context.getSharedPreferences("deeni_azan_receiver_guard_v1", Context.MODE_PRIVATE);
             long last = guard.getLong(alarmKey, 0L);
             long occurrence = intent.getLongExtra("occurrenceMillis", scheduled);
             java.util.Calendar day = java.util.Calendar.getInstance();
             day.setTimeInMillis(occurrence);
             int dayKey = day.get(java.util.Calendar.YEAR) * 1000 + day.get(java.util.Calendar.DAY_OF_YEAR);
-            if (last == scheduled || guard.getInt(alarmKey + "_day", 0) == dayKey) {
-                AzanScheduler.rescheduleWithRecalculation(context, alarmKey,
-                        intent.getStringExtra("name"), intent.getStringExtra("soundType"),
-                        intent.getStringExtra("source"));
-                return;
-            }
-            guard.edit().putLong(alarmKey, scheduled).putInt(alarmKey + "_day", dayKey).commit();
+            if (last == scheduled || guard.getInt(alarmKey + "_day", 0) == dayKey) return;
 
             try {
                 startPrayerAudio(context, intent);
-            } catch (Exception ignore) {
-                // فشل بدء الخدمة (نادر) — لا داعي يعطّل إعادة جدولة الغد
+                guard.edit().putLong(alarmKey, scheduled).putInt(alarmKey + "_day", dayKey).commit();
+            } catch (Exception error) {
+                Log.w("AzanAlarmReceiver", "Could not start prayer playback for " + alarmKey, error);
             }
 
         }
