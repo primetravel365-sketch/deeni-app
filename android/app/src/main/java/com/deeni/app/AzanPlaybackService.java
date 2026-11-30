@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.util.Log;
 import androidx.core.app.NotificationCompat;
 
 /**
@@ -41,6 +42,8 @@ public class AzanPlaybackService extends Service {
     private Handler failSafeHandler;
     private Runnable failSafeRunnable;
     private boolean fajrFollowupStarted;
+    private boolean adhanStarted;
+    private Uri fallbackAdhan;
     private String activePrayerKey;
     private long scheduledAtMillis;
 
@@ -62,6 +65,7 @@ public class AzanPlaybackService extends Service {
         releasePlaybackResources();
 
         fajrFollowupStarted = false;
+        adhanStarted = false;
         activePrayerKey = intent != null ? intent.getStringExtra("key") : null;
         scheduledAtMillis = intent == null ? 0L : intent.getLongExtra("prayerAtMillis",
                 intent.getLongExtra("scheduledAtMillis", 0L));
@@ -74,7 +78,10 @@ public class AzanPlaybackService extends Service {
             startForeground(NOTIF_ID, buildNotification(prayerName));
         } catch (Exception ignore) {}
 
+        fallbackAdhan = AzanScheduler.announcementLeadMillis(activePrayerKey) > 0
+                ? resolveUri("bundled", "ali_ahmad_mulla_hq") : null;
         Uri adhan = resolveUri(soundType, source);
+        if (adhan == null) adhan = fallbackAdhan;
         if (adhan == null) {
             stopSelfSafely();
             return START_NOT_STICKY;
@@ -101,13 +108,21 @@ public class AzanPlaybackService extends Service {
         }
         try {
             preparePlayer(announcement);
-            mediaPlayer.setOnCompletionListener(player ->
-                    failSafeHandler.postDelayed(() -> startAdhan(adhan), 2000L));
+            mediaPlayer.setOnCompletionListener(player -> {
+                if (player != mediaPlayer || failSafeHandler == null) return;
+                failSafeHandler.postDelayed(() -> startAdhan(adhan), 2000L);
+            });
             mediaPlayer.setOnErrorListener((player, what, extra) -> {
-                failSafeHandler.postDelayed(() -> startAdhan(adhan),
-                        Math.max(0L, scheduledAtMillis - System.currentTimeMillis()));
+                if (player == mediaPlayer && failSafeHandler != null) {
+                    failSafeHandler.postDelayed(() -> startAdhan(adhan),
+                            Math.max(0L, scheduledAtMillis - System.currentTimeMillis()));
+                }
                 return true;
             });
+            // Keep an independent transition if the decoder never reports completion.
+            long announcementDuration = mediaPlayer.getDuration();
+            failSafeHandler.postDelayed(() -> startAdhan(adhan),
+                    announcementDuration > 0L ? announcementDuration + 2500L : remaining + 2500L);
             mediaPlayer.start();
         } catch (Exception error) {
             failSafeHandler.postDelayed(() -> startAdhan(adhan),
@@ -127,19 +142,37 @@ public class AzanPlaybackService extends Service {
     }
 
     private void startAdhan(Uri source) {
+        if (adhanStarted || failSafeHandler == null) return;
+        adhanStarted = true;
+        playAdhan(source);
+    }
+
+    private void playAdhan(Uri source) {
         try {
             preparePlayer(source);
             mediaPlayer.setOnCompletionListener(player -> {
-                if (!tryStartFajrFollowup(player)) startPostAdhanDua();
+                if (player == mediaPlayer && !tryStartFajrFollowup(player)) startPostAdhanDua();
             });
             mediaPlayer.setOnErrorListener((player, what, extra) -> {
-                stopSelfSafely();
+                if (player == mediaPlayer) recoverAdhanPlayback(source);
                 return true;
             });
             mediaPlayer.start();
         } catch (Exception error) {
-            stopSelfSafely();
+            recoverAdhanPlayback(source);
         }
+    }
+
+    private void recoverAdhanPlayback(Uri failedSource) {
+        Uri alternate = fallbackAdhan;
+        fallbackAdhan = null;
+        if (alternate != null && !alternate.equals(failedSource)) {
+            Log.w("AzanPlayback", "Selected adhan could not play; using bundled recording");
+            playAdhan(alternate);
+            return;
+        }
+        Log.w("AzanPlayback", "No playable local adhan recording");
+        stopSelfSafely();
     }
 
     /**
