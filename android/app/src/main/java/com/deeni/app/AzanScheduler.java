@@ -74,7 +74,26 @@ class AzanScheduler {
         trigger.set(Calendar.SECOND, second);
         trigger.set(Calendar.MILLISECOND, 0);
         applyAlarmOffset(context, key, trigger);
-        if (trigger.getTimeInMillis() <= System.currentTimeMillis() + 1000L) {
+        long now = System.currentTimeMillis();
+        if (trigger.getTimeInMillis() <= now + 1000L) {
+            // Leave time for an imminent or just-delivered broadcast to finish.
+            long deliveryWindow = announcementLeadMillis(key) > 0 ? 120000L : 30000L;
+            if (trigger.getTimeInMillis() >= now - deliveryWindow) {
+                SharedPreferences guard = context.getSharedPreferences("deeni_azan_receiver_guard_v1", Context.MODE_PRIVATE);
+                Calendar occurrence = (Calendar) trigger.clone();
+                occurrence.add(Calendar.MINUTE, -offset(context, key));
+                occurrence.add(Calendar.MILLISECOND, announcementLeadMillis(key));
+                int dayKey = occurrence.get(Calendar.YEAR) * 1000 + occurrence.get(Calendar.DAY_OF_YEAR);
+                if (guard.getInt(key + "_day", 0) != dayKey) {
+                    Intent existing = new Intent(context, AzanAlarmReceiver.class);
+                    int flags = PendingIntent.FLAG_NO_CREATE
+                            | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_IMMUTABLE : 0);
+                    long armed = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                            .getLong(key + "_armed_at", 0L);
+                    if (armed == trigger.getTimeInMillis()
+                            && PendingIntent.getBroadcast(context, reqCode, existing, flags) != null) return;
+                }
+            }
             rescheduleWithRecalculation(context, key, name, soundType, source);
             return;
         }
@@ -264,6 +283,23 @@ class AzanScheduler {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(key + "_offset", 0);
     }
 
+    static void cancelOne(Context context, String key) {
+        Integer requestCode = REQUEST_CODES.get(key);
+        if (requestCode == null) throw new IllegalArgumentException("unknown prayer alarm");
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        if (manager == null) throw new IllegalStateException("AlarmManager unavailable");
+        int flags = PendingIntent.FLAG_NO_CREATE
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent pending = PendingIntent.getBroadcast(context, requestCode,
+                new Intent(context, AzanAlarmReceiver.class), flags);
+        if (pending != null) {
+            manager.cancel(pending);
+            pending.cancel();
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove(key + "_set").remove(key + "_armed_at").apply();
+    }
+
     static void cancelAll(Context context) {
         try {
             AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
@@ -343,6 +379,8 @@ class AzanScheduler {
 
             if (canScheduleExactly(context)) {
                 am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMillis, null), pi);
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putLong(key + "_armed_at", triggerAtMillis).apply();
             }
         } catch (Exception ignore) {}
     }

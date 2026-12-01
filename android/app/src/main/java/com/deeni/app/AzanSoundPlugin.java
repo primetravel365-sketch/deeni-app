@@ -202,6 +202,16 @@ public class AzanSoundPlugin extends Plugin {
 
     /** إضافة (دفعة ٦٣): إلغاء كل منبّهات الأذان الكامل الخمسة المجدوَلة — يُستدعى قبل إعادة الجدولة. */
     @PluginMethod
+    public void cancelFullPrayerAlarm(PluginCall call) {
+        try {
+            AzanScheduler.cancelOne(getContext(), call.getString("key"));
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("failed to cancel prayer alarm: " + error.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void cancelAllFullAzan(PluginCall call) {
         try {
             AzanScheduler.cancelAll(getContext());
