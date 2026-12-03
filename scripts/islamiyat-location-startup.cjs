@@ -78,5 +78,38 @@ module.exports = function removeDefaultLocation(html) {
   if (html.split(addressAccuracy).length !== 2) throw new Error('Missing address accuracy check');
   html = html.replace(addressAccuracy, 'return {...address,displayName:null,road:Number.isFinite(accuracy)&&accuracy>0&&accuracy<=35?address.road:null,house:Number.isFinite(accuracy)&&accuracy>0&&accuracy<=20?address.house:null};');
   html = html.replace('const a=t||"—",i=document.getElementById("pill-date-city")','const a=(t||"—")+(userCoords?.accuracy>35?" (تقديري)":""),i=document.getElementById("pill-date-city")');
+
+  const villageName = 'ميت محسن';
+  const villageDistrict = 'مركز ميت غمر، محافظة الدقهلية';
+  const locationBody = '<div id="location-detail-body"></div>';
+  const villageCard = '<details class="card location-reference"><summary>قرية ميت محسن</summary><p class="setting-sub">مركز ميت غمر، محافظة الدقهلية، مصر</p><a class="setting-label" href="https://www.openstreetmap.org/?mlat=30.7422&amp;mlon=31.27362#map=16/30.7422/31.27362" target="_blank" rel="noopener noreferrer">عرض موقع القرية على الخريطة ↗</a></details>';
+  const themeAnchor = '<details class="home-theme-choices">';
+  if (!html.includes(locationBody) || !html.includes(themeAnchor)) throw new Error('Missing location or background settings');
+  html = html.replace(locationBody, () => locationBody + villageCard);
+  html = html.replace(themeAnchor + '<summary>خلفية التطبيق</summary>', () => themeAnchor + '<summary>خلفية التطبيق</summary><div class="home-theme-picker">').replace('<option value="gray">رمادي · #E5E7EB</option></select></details>', '<option value="gray">رمادي · #E5E7EB</option></select></div></details>');
+  const themeCss = '<style id="location-and-theme-settings">' + [
+    '.home-theme-choices,.location-reference{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}',
+    '.home-theme-choices summary,.location-reference summary{font-weight:800;cursor:pointer}',
+    '.home-theme-choices summary::marker,.location-reference summary::marker{color:var(--gold)}',
+    '.home-theme-picker{display:grid;gap:8px;margin-top:12px}',
+    '.home-theme-picker label{color:var(--text);font-size:.9rem}',
+    '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:8px 12px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}',
+    '.home-theme-picker select:focus-visible,.location-reference a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}',
+    '.location-reference a{color:var(--green);text-decoration:underline}'
+  ].join('\n') + '</style>';
+  html = html.replace('</head>', () => themeCss + '</head>');
+  const mapAddress = 'const address=parseOsmStyleAddress(result.address||{},result.display_name);';
+  if (!html.includes(mapAddress)) throw new Error('Missing reverse-geocoding address mapper');
+  html = html.replace(mapAddress, () => mapAddress + '\n' + [
+    ' const villageMatch=Object.values(result.address||{}).some(value=>typeof value==="string"&&/^(?:قرية\\s+)?ميت\\s+محسن$|^mit\\s+muhsin$/iu.test(value.trim()));',
+    ' if(villageMatch&&Math.abs(lat-30.7422)<.025&&Math.abs(lon-31.27362)<.025){',
+    '  address.city=' + JSON.stringify(villageName) + ';',
+    '  address.state=' + JSON.stringify(villageDistrict) + ';',
+    ' }'
+  ].join('\n'));
+  html = html.replace('[address.country,address.city,address.area,address.road,address.house', '[address.country,address.city,address.city==="ميت محسن"?address.state:null,address.area===address.city?null:address.area,address.road,address.house');
+  html = html.replace('renderLocationDetailScreen(null,true);', 'renderLocationDetailScreen(null,true);\n document.getElementById("location-gps-accuracy").textContent="";');
+  html = html.replace('renderLocationDetailScreen(address,false);','renderLocationDetailScreen(address,false);\n const accuracyLabel=document.getElementById("location-gps-accuracy");\n if(accuracyLabel&&request===locationDetailRequest)accuracyLabel.textContent=coords?"هامش خطأ GPS: "+Math.ceil(coords.accuracy)+" متر":"";');
+  html = html.replace(locationBody, () => locationBody + '<p id="location-gps-accuracy" class="setting-sub" role="status"></p>');
   return html;
 };
