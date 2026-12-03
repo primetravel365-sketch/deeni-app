@@ -82,20 +82,17 @@ module.exports = function removeDefaultLocation(html) {
   const villageName = 'ميت محسن';
   const villageDistrict = 'مركز ميت غمر، محافظة الدقهلية';
   const locationBody = '<div id="location-detail-body"></div>';
-  const villageCard = '<details class="card location-reference"><summary>قرية ميت محسن</summary><p class="setting-sub">مركز ميت غمر، محافظة الدقهلية، مصر</p><a class="setting-label" href="https://www.openstreetmap.org/?mlat=30.7422&amp;mlon=31.27362#map=16/30.7422/31.27362" target="_blank" rel="noopener noreferrer">عرض موقع القرية على الخريطة ↗</a></details>';
   const themeAnchor = '<details class="home-theme-choices">';
   if (!html.includes(locationBody) || !html.includes(themeAnchor)) throw new Error('Missing location or background settings');
-  html = html.replace(locationBody, () => locationBody + villageCard);
   html = html.replace(themeAnchor + '<summary>خلفية التطبيق</summary>', () => themeAnchor + '<summary>خلفية التطبيق</summary><div class="home-theme-picker">').replace('<option value="gray">رمادي · #E5E7EB</option></select></details>', '<option value="gray">رمادي · #E5E7EB</option></select></div></details>');
   const themeCss = '<style id="location-and-theme-settings">' + [
-    '.home-theme-choices,.location-reference{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}',
-    '.home-theme-choices summary,.location-reference summary{font-weight:800;cursor:pointer}',
-    '.home-theme-choices summary::marker,.location-reference summary::marker{color:var(--gold)}',
+    '.home-theme-choices{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}',
+    '.home-theme-choices summary{font-weight:800;cursor:pointer}',
+    '.home-theme-choices summary::marker{color:var(--gold)}',
     '.home-theme-picker{display:grid;gap:8px;margin-top:12px}',
     '.home-theme-picker label{color:var(--text);font-size:.9rem}',
     '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:8px 12px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}',
-    '.home-theme-picker select:focus-visible,.location-reference a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}',
-    '.location-reference a{color:var(--green);text-decoration:underline}'
+    '.home-theme-picker select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}',
   ].join('\n') + '</style>';
   html = html.replace('</head>', () => themeCss + '</head>');
   const mapAddress = 'const address=parseOsmStyleAddress(result.address||{},result.display_name);';
