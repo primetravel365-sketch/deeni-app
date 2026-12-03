@@ -110,8 +110,6 @@ module.exports = function removeDefaultLocation(html) {
     ' }'
   ].join('\n'));
   html = html.replace('[address.country,address.city,address.area,address.road,address.house', '[address.country,address.city,address.city==="ميت محسن"?address.state:null,address.area===address.city?null:address.area,address.road,address.house');
-  html = html.replace('renderLocationDetailScreen(null,true);', 'renderLocationDetailScreen(null,true);\n document.getElementById("location-gps-accuracy").textContent="";');
-  html = html.replace('renderLocationDetailScreen(address,false);','renderLocationDetailScreen(address,false);\n const accuracyLabel=document.getElementById("location-gps-accuracy");\n if(accuracyLabel&&request===locationDetailRequest)accuracyLabel.textContent=coords?"هامش خطأ GPS: "+Math.ceil(coords.accuracy)+" متر":"";');
-  html = html.replace(locationBody, () => locationBody + '<p id="location-gps-accuracy" class="setting-sub" role="status"></p>');
+  html = html.replaceAll(' (موقع حقيقي)', '');
   return html;
 };
