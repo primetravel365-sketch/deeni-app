@@ -176,4 +176,5 @@ const revisedApp = require('./islamiyat-mushaf-dua-web.cjs')(app);
 fs.mkdirSync('www/sounds', { recursive: true });
 fs.copyFileSync('android/app/src/main/res/raw/post_adhan_dua.m4a', 'www/sounds/post_adhan_dua.m4a');
 const finalApp = require('./islamiyat-ask-search-web.cjs')(revisedApp);
-fs.writeFileSync(file, require('./islamiyat-prayer-refresh.cjs')(finalApp), 'utf8');
+const prayerApp = require('./islamiyat-prayer-refresh.cjs')(finalApp);
+fs.writeFileSync(file, require('./islamiyat-location-startup.cjs')(prayerApp), 'utf8');
