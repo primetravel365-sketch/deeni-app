@@ -85,13 +85,16 @@ module.exports = function removeDefaultLocation(html) {
   const themeAnchor = '<details class="home-theme-choices">';
   if (!html.includes(locationBody) || !html.includes(themeAnchor)) throw new Error('Missing location or background settings');
   html = html.replace(themeAnchor + '<summary>خلفية التطبيق</summary>', () => themeAnchor + '<summary>خلفية التطبيق</summary><div class="home-theme-picker">').replace('<option value="gray">رمادي · #E5E7EB</option></select></details>', '<option value="gray">رمادي · #E5E7EB</option></select></div></details>');
+  const quickFrame = ':is(#quick-menu-open,#prayer-quick-menu-open,.dua-library-launch,#dua-library-dialog)';
+  if (!html.includes(quickFrame)) throw new Error('Missing quick access frame styles');
+  html = html.replaceAll(quickFrame, quickFrame.replace(')', ',.home-theme-choices)'));
   const themeCss = '<style id="location-and-theme-settings">' + [
-    'details.home-theme-choices{color:#fff3d8;background:linear-gradient(145deg,#65452f,#442b1d);border:1px solid #a77b46;border-radius:18px;padding:14px 16px;box-shadow:0 4px 12px #38221526}',
+    'details.home-theme-choices{color:#fff3d8;background:linear-gradient(145deg,#65452f,#442b1d);box-sizing:border-box;width:50%;min-width:min(172px,100%);margin-inline:auto;border-radius:14px;padding:8px 10px}',
     '.home-theme-choices summary{font-weight:800;cursor:pointer}',
     '.home-theme-choices summary::marker{color:#e4bd70}',
-    '.home-theme-picker{display:grid;gap:8px;margin-top:12px}',
+    '.home-theme-picker{display:grid;gap:4px;margin-top:6px}',
     '.home-theme-picker label{color:#fff3d8;font-size:.9rem}',
-    '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:8px 12px;margin:0;border:1px solid #c69a51;border-radius:12px;background:#765318;color:#fff8e5;color-scheme:dark;font:inherit}',
+    '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:5px 7px;margin:0;border:1px solid #c69a51;border-radius:12px;background:#765318;color:#fff8e5;color-scheme:dark;font:inherit}',
     '.home-theme-picker option{background:#765318;color:#fff8e5}',
     '.home-theme-picker select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}',
   ].join('\n') + '</style>';
