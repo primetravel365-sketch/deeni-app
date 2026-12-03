@@ -86,15 +86,17 @@ module.exports = function removeDefaultLocation(html) {
   if (!html.includes(locationBody) || !html.includes(themeAnchor)) throw new Error('Missing location or background settings');
   html = html.replace(themeAnchor + '<summary>خلفية التطبيق</summary>', () => themeAnchor + '<summary>خلفية التطبيق</summary><div class="home-theme-picker">').replace('<option value="gray">رمادي · #E5E7EB</option></select></details>', '<option value="gray">رمادي · #E5E7EB</option></select></div></details>');
   const themeCss = '<style id="location-and-theme-settings">' + [
-    '.home-theme-choices{color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}',
+    'details.home-theme-choices{color:#fff3d8;background:linear-gradient(145deg,#65452f,#442b1d);border:1px solid #a77b46;border-radius:18px;padding:14px 16px;box-shadow:0 4px 12px #38221526}',
     '.home-theme-choices summary{font-weight:800;cursor:pointer}',
-    '.home-theme-choices summary::marker{color:var(--gold)}',
+    '.home-theme-choices summary::marker{color:#e4bd70}',
     '.home-theme-picker{display:grid;gap:8px;margin-top:12px}',
-    '.home-theme-picker label{color:var(--text);font-size:.9rem}',
-    '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:8px 12px;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);font:inherit}',
+    '.home-theme-picker label{color:#fff3d8;font-size:.9rem}',
+    '.home-theme-choices .home-theme-picker select{width:100%;min-height:44px;padding:8px 12px;margin:0;border:1px solid #c69a51;border-radius:12px;background:#765318;color:#fff8e5;color-scheme:dark;font:inherit}',
+    '.home-theme-picker option{background:#765318;color:#fff8e5}',
     '.home-theme-picker select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}',
   ].join('\n') + '</style>';
-  html = html.replace('</head>', () => themeCss + '</head>');
+  if (!html.includes('<head>')) throw new Error('Missing app style container');
+  html = html.replace('<head>', () => '<head>' + themeCss);
   const mapAddress = 'const address=parseOsmStyleAddress(result.address||{},result.display_name);';
   if (!html.includes(mapAddress)) throw new Error('Missing reverse-geocoding address mapper');
   html = html.replace(mapAddress, () => mapAddress + '\n' + [
