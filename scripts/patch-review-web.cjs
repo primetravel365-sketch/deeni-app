@@ -121,7 +121,7 @@ html = html.replace('<head>', `<head><style>
 </style>`);
 // Keep the last valid native schedule while the live city timetable is loading.
 html = html.replace(' if(sound)await sound.cancelAllFullAzan();',
-  ' if(adhanNotificationsEnabled&&(!userCoords||!realTimesLoaded)){\n  // Apply prayer opt-outs immediately while fresh location timings are loading.\n  if(sound)for(const p of prayerSchedule){\n   if(p.key==="shuroq")continue;\n   if(p.adhanNowEnabled===false)await sound.cancelFullPrayerAlarm({key:p.key}).catch(()=>{});\n   if(p.iqamaEnabled===false||!(Number(p.iqamah)>0))await sound.cancelFullPrayerAlarm({key:"iqama_"+p.key}).catch(()=>{});\n  }\n  return;\n }\n if(sound)await sound.cancelAllFullAzan();');
+  ' if(sound&&adhanNotificationsEnabled&&userCoords&&!realTimesLoaded)return;\n if(sound)await sound.cancelAllFullAzan();');
 html = html.replace('const alarm={key:p.key,name:p.name,',
   'const alarm={key:p.key,name:p.name,verifiedTime:realTimesLoaded,');
 html = html.replace(' if(!sound)await scheduleIqamaNotifications();',
@@ -133,7 +133,19 @@ if (!fs.existsSync('www/islamiyat-location-language-review.js')) {
 const bodyEnd = html.toLowerCase().lastIndexOf('</body>');
 if (bodyEnd < 0) throw new Error('Missing app body');
 html = html.slice(0, bodyEnd) + usabilityTag + html.slice(bodyEnd);
-const v1 = require('./islamiyat-v1-web.cjs')(html);
+let v1 = require('./islamiyat-v1-web.cjs')(html);
+const timingGuard = 'if(sound&&adhanNotificationsEnabled&&userCoords&&!realTimesLoaded)return;';
+const timingGuardFix = `if(adhanNotificationsEnabled&&(!userCoords||!realTimesLoaded)){
+  // Apply prayer opt-outs immediately while fresh location timings are loading.
+  if(sound)for(const p of prayerSchedule){
+   if(p.key==="shuroq")continue;
+   if(p.adhanNowEnabled===false)await sound.cancelFullPrayerAlarm({key:p.key}).catch(()=>{});
+   if(p.iqamaEnabled===false||!(Number(p.iqamah)>0))await sound.cancelFullPrayerAlarm({key:"iqama_"+p.key}).catch(()=>{});
+  }
+  return;
+ }`;
+if (v1.split(timingGuard).length !== 2) throw new Error('Expected the live-timing guard after V1 review patch');
+v1 = v1.replace(timingGuard, timingGuardFix);
 const prime = require('./islamiyat-prime-web.cjs')(v1);
 const iqama = require('./islamiyat-iqama-web.cjs')(prime);
 // The public app is account-free. The admin dashboard is outside www.
