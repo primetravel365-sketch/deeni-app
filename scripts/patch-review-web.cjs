@@ -121,7 +121,7 @@ html = html.replace('<head>', `<head><style>
 </style>`);
 // Keep the last valid native schedule while the live city timetable is loading.
 html = html.replace(' if(sound)await sound.cancelAllFullAzan();',
-  ' if(sound&&adhanNotificationsEnabled&&userCoords&&!realTimesLoaded)return;\n if(sound)await sound.cancelAllFullAzan();');
+  ' if(adhanNotificationsEnabled&&(!userCoords||!realTimesLoaded)){\n  // Apply prayer opt-outs immediately while fresh location timings are loading.\n  if(sound)for(const p of prayerSchedule){\n   if(p.key==="shuroq")continue;\n   if(p.adhanNowEnabled===false)await sound.cancelFullPrayerAlarm({key:p.key}).catch(()=>{});\n   if(p.iqamaEnabled===false||!(Number(p.iqamah)>0))await sound.cancelFullPrayerAlarm({key:"iqama_"+p.key}).catch(()=>{});\n  }\n  return;\n }\n if(sound)await sound.cancelAllFullAzan();');
 html = html.replace('const alarm={key:p.key,name:p.name,',
   'const alarm={key:p.key,name:p.name,verifiedTime:realTimesLoaded,');
 html = html.replace(' if(!sound)await scheduleIqamaNotifications();',
