@@ -25,6 +25,14 @@ public class AzanAlarmReceiver extends BroadcastReceiver {
         String alarmKey = intent.getStringExtra("key");
         // Ignore pending text reminders created by older app versions.
         if (alarmKey == null || alarmKey.isEmpty() || alarmKey.startsWith("reminder_")) return;
+
+        // A user may disable this prayer after its alarm was armed. cancelOne()
+        // removes the persisted _set flag; check it again at delivery time so a
+        // stale/racing broadcast cannot start audio or re-arm itself.
+        SharedPreferences schedulePrefs = context.getSharedPreferences(
+                "deeni_azan_full_schedule_v1", Context.MODE_PRIVATE);
+        if (!schedulePrefs.getBoolean(alarmKey + "_set", false)) return;
+
         long now = System.currentTimeMillis();
         long scheduled = intent.getLongExtra("scheduledAtMillis", 0L);
         long maxDelay = AzanScheduler.announcementLeadMillis(alarmKey) > 0 ? 120000L : 30000L;
