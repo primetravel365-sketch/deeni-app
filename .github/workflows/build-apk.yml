@@ -2,7 +2,7 @@ name: بناء تطبيق أندرويد (APK)
 
 on:
   push:
-    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026' ]
+    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'fix/prayer-audio-switches-dec2026' ]
   workflow_dispatch: {}
 
 jobs:
