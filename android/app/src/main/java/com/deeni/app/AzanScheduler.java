@@ -298,6 +298,7 @@ class AzanScheduler {
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().remove(key + "_set").remove(key + "_armed_at").apply();
+        AzanPlaybackService.stopPrayer(context, key);
     }
 
     static void cancelAll(Context context) {
@@ -314,6 +315,7 @@ class AzanScheduler {
             }
         } catch (Exception ignore) {}
         clearPersisted(context);
+        AzanPlaybackService.stopAll(context);
     }
 
     /**
