@@ -36,6 +36,8 @@ public class AzanPlaybackService extends Service {
     private static final int NOTIF_ID = 7801;
     private static final long MAX_DURATION_MS = 6 * 60 * 1000; // حد أقصى أمان (٦ دقايق) لو فشل onCompletion لأي سبب
     private static final String ACTION_STOP = "com.deeni.app.action.STOP_AZAN";
+    private static final String ACTION_STOP_PRAYER = "com.deeni.app.action.STOP_PRAYER_AUDIO";
+    private static final String EXTRA_STOP_KEY = "stopPrayerKey";
 
     private MediaPlayer mediaPlayer;
     private PowerManager.WakeLock wakeLock;
@@ -57,6 +59,22 @@ public class AzanPlaybackService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopSelfSafely();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_STOP_PRAYER.equals(intent.getAction())) {
+            String requestedKey = intent.getStringExtra(EXTRA_STOP_KEY);
+            if (requestedKey == null || requestedKey.isEmpty()) {
+                stopSelfSafely();
+            } else {
+                if (queuedIqama != null && requestedKey.equals(queuedIqama.getStringExtra("key"))) {
+                    queuedIqama = null;
+                }
+                if (requestedKey.equals(activePrayerKey)) {
+                    stopSelfSafely();
+                } else if (activePrayerKey == null) {
+                    stopSelf();
+                }
+            }
             return START_NOT_STICKY;
         }
 
@@ -375,6 +393,28 @@ public class AzanPlaybackService extends Service {
             stopForeground(true);
         } catch (Exception ignore) {}
         stopSelf();
+    }
+
+
+    /** Stop currently playing/queued audio without disturbing another prayer. */
+    static void stopPrayer(Context context, String prayerKey) {
+        requestStop(context, prayerKey);
+    }
+
+    /** Stop all playback when the user disables all prayer audio. */
+    static void stopAll(Context context) {
+        requestStop(context, null);
+    }
+
+    private static void requestStop(Context context, String prayerKey) {
+        try {
+            Intent stop = new Intent(context, AzanPlaybackService.class);
+            stop.setAction(ACTION_STOP_PRAYER);
+            if (prayerKey != null) stop.putExtra(EXTRA_STOP_KEY, prayerKey);
+            context.startService(stop);
+        } catch (Exception error) {
+            Log.w("AzanPlaybackService", "Unable to deliver playback stop request", error);
+        }
     }
 
     @Override
