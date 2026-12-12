@@ -1,16 +1,30 @@
-// Remove the complete at-iqama row and keep any saved iqama preference.
-module.exports = function hideIqamaControls(html) {
+// Preserve the per-prayer iqama sound switch in notification settings.
+// Earlier builds removed this row during bundling, so users could not turn
+// iqama audio off for an individual prayer even though the scheduler supported it.
+module.exports = function preserveIqamaControls(html) {
   const icon = '<div class="setting-label" aria-hidden="true">🕌</div>';
   const marker = html.indexOf(icon);
   const row = '<div class="setting-row" style="border-bottom:none; padding:8px 0;">';
   const next = '<div class="setting-row" style="border-bottom:none; padding:8px 0 4px;">';
   const start = html.lastIndexOf(row, marker);
   const end = html.indexOf(next, marker);
-  if (marker < 0 || start < 0 || end < 0 || !html.slice(start,end).includes('id="pn-toggle-${t.key}"')) {
-    throw new Error('Expected the iqama controls before the reminder row');
+  const controls = marker >= 0 && start >= 0 && end > marker
+    ? html.slice(start, end)
+    : '';
+  if (!controls.includes('id="pn-toggle-${t.key}"') ||
+      !controls.includes('togglePrayerNotifSwitch') ||
+      !controls.includes('t.iqamaEnabled')) {
+    throw new Error('Expected the per-prayer iqama sound switch before the reminder row');
   }
-  html = html.slice(0,start) + html.slice(end);
+
+  // Save the actual switch state; if markup is temporarily unavailable, retain
+  // the last saved preference instead of silently enabling iqama again.
   const oldSave = 't.iqamaEnabled=!a||a.classList.contains("on")';
-  if (html.split(oldSave).length !== 2) throw new Error('Expected the saved iqama preference');
-  return html.replace(oldSave, 't.iqamaEnabled=a?a.classList.contains("on"):t.iqamaEnabled!==false');
+  const safeSave = 't.iqamaEnabled=a?a.classList.contains("on"):t.iqamaEnabled!==false';
+  if (html.split(oldSave).length === 2) {
+    html = html.replace(oldSave, safeSave);
+  } else if (html.split(safeSave).length !== 2) {
+    throw new Error('Expected exactly one iqama preference save handler');
+  }
+  return html;
 };
