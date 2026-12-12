@@ -66,14 +66,16 @@ public class AzanPlaybackService extends Service {
             if (requestedKey == null || requestedKey.isEmpty()) {
                 stopSelfSafely();
             } else {
-                if (queuedIqama != null && requestedKey.equals(queuedIqama.getStringExtra("key"))) {
+                boolean cancelledQueuedPrayer = queuedIqama != null
+                        && requestedKey.equals(queuedIqama.getStringExtra("key"));
+                if (cancelledQueuedPrayer) {
                     queuedIqama = null;
                 }
                 if (requestedKey.equals(activePrayerKey)) {
                     stopSelfSafely();
-                } else if (activePrayerKey == null) {
-                    stopSelf();
                 }
+                // Do not stop an idle service when a different prayer is queued.
+                // The queued alarm may belong to another prayer and must remain intact.
             }
             return START_NOT_STICKY;
         }
