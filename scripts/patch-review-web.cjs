@@ -179,4 +179,28 @@ const finalApp = require('./islamiyat-ask-search-web.cjs')(revisedApp);
 const prayerApp = require('./islamiyat-prayer-refresh.cjs')(finalApp);
 const locatedApp = require('./islamiyat-location-startup.cjs')(prayerApp);
 const quranApp = require('./islamiyat-ramadan-quran-web.cjs')(locatedApp);
-fs.writeFileSync(file, quranApp, 'utf8');
+// Restore daily periodic adhkar schedules whenever the app starts, not only when
+// the user changes the interval. Use a fresh Android channel version so prior
+// low-importance channel settings cannot keep overriding the corrected sound.
+let periodicFixed = quranApp;
+for (const [oldId, newId] of [
+  ['periodic_reminder_ch_v4', 'periodic_reminder_ch_v5'],
+  ['periodic_reminder_ch_salawat_v3', 'periodic_reminder_ch_salawat_v5'],
+  ['periodic_reminder_ch_istighfar_v3', 'periodic_reminder_ch_istighfar_v5'],
+  ['periodic_reminder_ch_tasbih_v3', 'periodic_reminder_ch_tasbih_v5'],
+  ['periodic_reminder_ch_lailaha_v3', 'periodic_reminder_ch_lailaha_v5']
+]) periodicFixed = periodicFixed.replaceAll(oldId, newId);
+const oldPeriodicChannel = 'importance:3,visibility:1,vibration:!0,sound:e.file';
+if (!periodicFixed.includes(oldPeriodicChannel)) throw new Error('Periodic reminder channel definition changed');
+periodicFixed = periodicFixed.replace(oldPeriodicChannel,
+  'importance:4,visibility:1,vibration:!0,sound:e.file');
+const startupAnchor = 'initLangAndNumeralsUI(),bootstrapApp(),userCoords&&reverseGeocodeAndFetchTimes()';
+if (!periodicFixed.includes(startupAnchor)) throw new Error('App startup hook for periodic reminders not found');
+periodicFixed = periodicFixed.replace(startupAnchor,
+  'initLangAndNumeralsUI(),bootstrapApp(),setTimeout(()=>schedulePeriodicReminders(),3500),userCoords&&reverseGeocodeAndFetchTimes()');
+if (!periodicFixed.includes('setTimeout(()=>schedulePeriodicReminders(),3500)') ||
+    !periodicFixed.includes('importance:4,visibility:1,vibration:!0,sound:e.file')) {
+  throw new Error('Periodic adhkar scheduling/audio patch did not apply');
+}
+console.log('Restored periodic adhkar scheduling on startup and refreshed sound channels');
+fs.writeFileSync(file, periodicFixed, 'utf8');
