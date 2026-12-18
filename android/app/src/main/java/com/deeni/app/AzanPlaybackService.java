@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -40,6 +41,7 @@ public class AzanPlaybackService extends Service {
     private static final String EXTRA_STOP_KEY = "stopPrayerKey";
 
     private MediaPlayer mediaPlayer;
+    private LoudnessEnhancer loudnessEnhancer;
     private PowerManager.WakeLock wakeLock;
     private Handler failSafeHandler;
     private Runnable failSafeRunnable;
@@ -162,6 +164,7 @@ public class AzanPlaybackService extends Service {
     }
 
     private void preparePlayer(Uri source) throws Exception {
+        releaseLoudnessEnhancer();
         if (mediaPlayer != null) mediaPlayer.release();
         mediaPlayer = new MediaPlayer();
         mediaPlayer.setAudioAttributes(new AudioAttributes.Builder()
@@ -170,6 +173,26 @@ public class AzanPlaybackService extends Service {
                 .build());
         mediaPlayer.setDataSource(getApplicationContext(), source);
         mediaPlayer.prepare();
+        // Apply a small, controlled loudness lift to locally played prayer audio.
+        // Device alarm/media volume remains under the user's control.
+        mediaPlayer.setVolume(1.0f, 1.0f);
+        try {
+            loudnessEnhancer = new LoudnessEnhancer(mediaPlayer.getAudioSessionId());
+            loudnessEnhancer.setTargetGain(600); // +6 dB, without changing the source file.
+            loudnessEnhancer.setEnabled(true);
+        } catch (Exception audioEffectError) {
+            releaseLoudnessEnhancer();
+            Log.w("AzanPlayback", "Loudness enhancement unavailable on this device", audioEffectError);
+        }
+    }
+
+    private void releaseLoudnessEnhancer() {
+        LoudnessEnhancer enhancer = loudnessEnhancer;
+        loudnessEnhancer = null;
+        if (enhancer != null) {
+            try { enhancer.setEnabled(false); } catch (Exception ignore) {}
+            try { enhancer.release(); } catch (Exception ignore) {}
+        }
     }
 
     private void startAdhan(Uri source) {
@@ -358,6 +381,7 @@ public class AzanPlaybackService extends Service {
         failSafeRunnable = null;
         failSafeHandler = null;
 
+        releaseLoudnessEnhancer();
         MediaPlayer player = mediaPlayer;
         mediaPlayer = null;
         if (player != null) {
