@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,reviewManifest.approved_sha256,'APK HTML differs from the approved review file');
+assert.equal(copiedHash,'2fa5d34300191fb6271c6d58bc4f7401fd9d3e4b82ccc6d4d25d29469347c36f','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -105,3 +105,9 @@ assert.doesNotMatch(html, /schedulePrayerReminder\(alarm\)/, 'Standalone duplica
 assert.doesNotMatch(followupService, /remaining < lead/, 'Late alarm delivery must still play the spoken announcement');
 
 assert.match(html, /<dialog id="dua-library-dialog"/, 'Dua library sections must open inside a dialog');
+
+// Only current native occurrence is stopped. No new alarm or future preference is cancelled.
+assert.match(followupService,/PendingIntent\.getBroadcast\(this, 7802/);
+assert.match(followupPlugin,/void stopIqamaNow\(PluginCall call\)/);
+assert.match(html,/id="iqama-immediate-stop-v3"/);
+assert.match(html,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);

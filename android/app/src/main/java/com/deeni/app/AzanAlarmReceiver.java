@@ -20,6 +20,14 @@ public class AzanAlarmReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
+        // The notification action targets only the active playback occurrence.
+        // Return before alarm handling: never reschedule/cancel tomorrow when stopping sound.
+        if (AzanPlaybackService.ACTION_STOP_OCCURRENCE.equals(intent.getAction())) {
+            AzanPlaybackService.stopOccurrence(
+                    intent.getStringExtra(AzanPlaybackService.EXTRA_STOP_KEY),
+                    intent.getLongExtra(AzanPlaybackService.EXTRA_STOP_OCCURRENCE, -1L));
+            return;
+        }
 
         // Guard against duplicate delivery of the same prayer alarm.
         String alarmKey = intent.getStringExtra("key");

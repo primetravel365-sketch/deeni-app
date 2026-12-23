@@ -38,7 +38,12 @@ public class AzanPlaybackService extends Service {
     private static final long MAX_DURATION_MS = 6 * 60 * 1000; // حد أقصى أمان (٦ دقايق) لو فشل onCompletion لأي سبب
     private static final String ACTION_STOP = "com.deeni.app.action.STOP_AZAN";
     private static final String ACTION_STOP_PRAYER = "com.deeni.app.action.STOP_PRAYER_AUDIO";
-    private static final String EXTRA_STOP_KEY = "stopPrayerKey";
+    static final String EXTRA_STOP_KEY = "stopPrayerKey";
+    static final String ACTION_STOP_OCCURRENCE = "com.deeni.app.action.STOP_PRAYER_OCCURRENCE";
+    static final String EXTRA_STOP_OCCURRENCE = "stopOccurrenceMillis";
+    // The service and UI/receiver callbacks run in the same process. All access
+    // to this instance is on the main looper; stopping never starts a new service.
+    private static AzanPlaybackService runningService;
 
     private MediaPlayer mediaPlayer;
     private LoudnessEnhancer loudnessEnhancer;
@@ -51,6 +56,12 @@ public class AzanPlaybackService extends Service {
     private Intent queuedIqama;
     private String activePrayerKey;
     private long scheduledAtMillis;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        runningService = this;
+    }
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -353,13 +364,17 @@ public class AzanPlaybackService extends Service {
     }
 
     private Notification buildNotification(String prayerName) {
-        Intent stopIntent = new Intent(this, AzanPlaybackService.class);
-        stopIntent.setAction(ACTION_STOP);
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
-                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent stopPending = PendingIntent.getService(this, 7802, stopIntent, piFlags);
+        Intent stopIntent = new Intent(this, AzanAlarmReceiver.class);
+        stopIntent.setAction(ACTION_STOP_OCCURRENCE);
+        stopIntent.putExtra(EXTRA_STOP_KEY, activePrayerKey);
+        stopIntent.putExtra(EXTRA_STOP_OCCURRENCE, scheduledAtMillis);
+        // Distinct PendingIntent identity for each occurrence; stale tap cannot stop a later prayer.
+        stopIntent.setData(Uri.parse("deeni://stop-prayer/" + activePrayerKey + "/" + scheduledAtMillis));
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent stopPending = PendingIntent.getBroadcast(this, 7802, stopIntent, piFlags);
 
-        String title = prayerName != null ? ((activePrayerKey != null && activePrayerKey.startsWith("iqama_") ? "إقامة " : "أذان ") + prayerName + " 🕌") : "أذان 🕌";
+        boolean iqama = PrayerPlaybackStop.isIqama(activePrayerKey);
+        String title = prayerName != null ? ((iqama ? "إقامة " : "أذان ") + prayerName + " 🕌") : "تنبيه الصلاة 🕌";
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
                 .setOnlyAlertOnce(true)
@@ -368,7 +383,7 @@ public class AzanPlaybackService extends Service {
                 .setOngoing(true)
                 .setContentIntent(stopPending)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
-                .addAction(0, "إيقاف", stopPending)
+                .addAction(0, iqama ? "إيقاف الإقامة" : "إيقاف", stopPending)
                 .build();
     }
 
@@ -414,6 +429,8 @@ public class AzanPlaybackService extends Service {
 
     private void stopSelfSafely() {
         queuedIqama = null;
+        activePrayerKey = null;
+        scheduledAtMillis = 0L;
         releasePlaybackResources();
         try {
             stopForeground(true);
@@ -433,18 +450,41 @@ public class AzanPlaybackService extends Service {
     }
 
     private static void requestStop(Context context, String prayerKey) {
-        try {
-            Intent stop = new Intent(context, AzanPlaybackService.class);
-            stop.setAction(ACTION_STOP_PRAYER);
-            if (prayerKey != null) stop.putExtra(EXTRA_STOP_KEY, prayerKey);
-            context.startService(stop);
-        } catch (Exception error) {
-            Log.w("AzanPlaybackService", "Unable to deliver playback stop request", error);
-        }
+        Runnable stop = () -> {
+            AzanPlaybackService service = runningService;
+            if (service == null) return;
+            if (prayerKey == null) { service.stopSelfSafely(); return; }
+            if (service.queuedIqama != null && prayerKey.equals(service.queuedIqama.getStringExtra("key")))
+                service.queuedIqama = null;
+            if (prayerKey.equals(service.activePrayerKey)) service.finishPlayback();
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) stop.run();
+        else new Handler(Looper.getMainLooper()).post(stop);
+    }
+
+    // Main-looper only. One-time stop: does not touch AlarmManager or saved preferences.
+    static String currentIqamaKey() {
+        AzanPlaybackService service = runningService;
+        return service != null && PrayerPlaybackStop.isIqama(service.activePrayerKey)
+                ? service.activePrayerKey : null;
+    }
+
+    static long currentOccurrence() {
+        return runningService != null ? runningService.scheduledAtMillis : 0L;
+    }
+
+    static boolean stopOccurrence(String key, long occurrence) {
+        AzanPlaybackService service = runningService;
+        if (service == null || !PrayerPlaybackStop.matches(service.activePrayerKey,
+                service.scheduledAtMillis, key, occurrence)) return false;
+        if (PrayerPlaybackStop.isIqama(key)) service.finishPlayback();
+        else service.stopSelfSafely(); // preserve the prior notification-stop behavior for adhan
+        return true;
     }
 
     @Override
     public void onDestroy() {
+        if (runningService == this) runningService = null;
         releasePlaybackResources();
         super.onDestroy();
     }

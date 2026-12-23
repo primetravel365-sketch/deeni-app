@@ -1,6 +1,10 @@
 package com.deeni.app;
 
 import android.content.Context;
+import android.app.NotificationManager;
+import android.service.notification.StatusBarNotification;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.Intent;
 import android.net.Uri;
 import androidx.core.content.FileProvider;
@@ -201,6 +205,77 @@ public class AzanSoundPlugin extends Plugin {
     }
 
     /** إضافة (دفعة ٦٣): إلغاء كل منبّهات الأذان الكامل الخمسة المجدوَلة — يُستدعى قبل إعادة الجدولة. */
+    // All calls into the playback service are marshalled to its main thread.
+    @PluginMethod
+    public void getIqamaPlaybackStatus(PluginCall call) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                JSObject result = new JSObject();
+                String key = AzanPlaybackService.currentIqamaKey();
+                if (key != null) {
+                    result.put("key", key);
+                    result.put("occurrence", AzanPlaybackService.currentOccurrence());
+                    result.put("playing", true);
+                } else {
+                    StatusBarNotification local = findLocalIqama(null, null);
+                    boolean recent = local != null && System.currentTimeMillis() - local.getPostTime() < 80000L;
+                    result.put("playing", recent);
+                    if (recent) {
+                        result.put("key", PrayerPlaybackStop.keyForLocalId(local.getId()));
+                        result.put("occurrence", local.getPostTime());
+                        result.put("local", true);
+                    }
+                }
+                call.resolve(result);
+            } catch (Exception error) { call.reject("failed to read iqama playback", error); }
+        });
+    }
+
+    private StatusBarNotification findLocalIqama(String key, Long occurrence) {
+        NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+        if (manager == null) return null;
+        StatusBarNotification latest = null;
+        for (StatusBarNotification local : manager.getActiveNotifications()) {
+            String candidate = PrayerPlaybackStop.keyForLocalId(local.getId());
+            if (candidate == null || (key != null && !key.equals(candidate))) continue;
+            if (android.os.Build.VERSION.SDK_INT >= 26
+                    && !"iqama_ch_v5".equals(local.getNotification().getChannelId())) continue;
+            if (occurrence != null && occurrence != local.getPostTime()) continue;
+            if (latest == null || local.getPostTime() > latest.getPostTime()) latest = local;
+        }
+        return latest;
+    }
+
+    @PluginMethod
+    public void stopIqamaNow(PluginCall call) {
+        String requested = call.getString("key");
+        if (requested != null && !PrayerPlaybackStop.isIqama(requested)) {
+            call.reject("invalid iqama key"); return;
+        }
+        Long occurrence = call.getData().has("occurrence") ? call.getData().optLong("occurrence", -1L) : null;
+        boolean localOnly = Boolean.TRUE.equals(call.getBoolean("local", false));
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                boolean stopped = false;
+                String key = AzanPlaybackService.currentIqamaKey();
+                if (!localOnly && key != null && (requested == null || requested.equals(key))) {
+                    long activeOccurrence = AzanPlaybackService.currentOccurrence();
+                    if (occurrence == null || occurrence == activeOccurrence)
+                        stopped = AzanPlaybackService.stopOccurrence(key, activeOccurrence);
+                }
+                // A fallback notification can also be sounding in Android itself.
+                // Remove delivered iqama only; never cancel any future alarm.
+                NotificationManager manager = getContext().getSystemService(NotificationManager.class);
+                StatusBarNotification local = findLocalIqama(requested, localOnly ? occurrence : null);
+                if (manager != null && local != null && (occurrence == null || localOnly || stopped)) {
+                    manager.cancel(local.getTag(), local.getId());
+                    stopped = true;
+                }
+                JSObject result = new JSObject(); result.put("stopped", stopped); call.resolve(result);
+            } catch (Exception error) { call.reject("failed to stop iqama playback", error); }
+        });
+    }
+
     @PluginMethod
     public void cancelFullPrayerAlarm(PluginCall call) {
         try {
