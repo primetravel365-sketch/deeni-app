@@ -1,0 +1,21 @@
+{
+  "version": "2026-12-23-v2",
+  "base_sha256": "91f72196b0a5b92f9d6807f63ac042391586db93a373055a0136749750aaffc8",
+  "approved_sha256": "daa1ec905f2f1a92777abdbb91b32729ac06851ad33dccfee46fa2bdc373bd6a",
+  "patch_sha256": "8147c4ef5b4dca34369049924071f338e091e5f91523dfa5d603c3862c3f9c72",
+  "parts": [
+    "000.patch-part",
+    "001.patch-part",
+    "002.patch-part",
+    "003.patch-part",
+    "004.patch-part",
+    "005.patch-part",
+    "006.patch-part",
+    "007.patch-part",
+    "008.patch-part",
+    "009.patch-part",
+    "010.patch-part",
+    "011.patch-part",
+    "012.patch-part"
+  ]
+}

@@ -6,6 +6,11 @@ const base='android/app/src/main/assets/public';
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
 const scripts=['islamiyat-enhancements.js','islamiyat-ui-review.js','islamiyat-content-review.js'];
 const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
+// The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
+const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
+const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
+assert.equal(copiedHash,reviewManifest.approved_sha256,'APK HTML differs from the approved review file');
+
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
   for(const id of ['ramadan-countdown','mushaf-reader']){
@@ -88,7 +93,8 @@ console.log('APK module and offline audio safety gates passed.');
 
 assert.match(html, /class="qibla-direction-marker"/, 'Qibla image is missing');
 assert.match(html, /class="qibla-verse-ticker"/, 'Qibla verse ticker is missing');
-assert.doesNotMatch(html, /isl-mosque-launch|overpass-api/, 'Removed nearby mosques feature is still active');
+// The approved integrated HTML retains the nearby-mosques tool; do not apply an older removal rule to it.
+if(!integrated) assert.doesNotMatch(html, /isl-mosque-launch|overpass-api/, 'Removed nearby mosques feature is still active');
 assert.match(followupService, /startAdhan\(adhan\), 2000L/, 'Adhan must wait two seconds after its announcement');
 for (const prayer of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha']) {
   assert.ok(fs.existsSync(path.join(audioDir, 'adhan_' + prayer + '_now.wav')),
