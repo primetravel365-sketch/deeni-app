@@ -283,6 +283,15 @@ class AzanScheduler {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(key + "_offset", 0);
     }
 
+    static boolean prayerAlarmNear(Context context,long now,long margin){
+        SharedPreferences sp=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+        for(String key:REQUEST_CODES.keySet()){
+            long trigger=sp.getLong(key+"_armed_at",0L);
+            if(trigger>0L&&Math.abs(trigger-now)<=margin)return true;
+        }
+        return false;
+    }
+
     static void cancelOne(Context context, String key) {
         Integer requestCode = REQUEST_CODES.get(key);
         if (requestCode == null) throw new IllegalArgumentException("unknown prayer alarm");

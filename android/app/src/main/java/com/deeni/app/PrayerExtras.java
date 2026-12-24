@@ -81,16 +81,19 @@ final class PrayerExtras {
       if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
       NotificationManager nm=c.getSystemService(NotificationManager.class);if(nm==null)return;
       boolean silent=prefs(c).getBoolean("silent",false);
+      // A new silent channel avoids an uncancellable OS-owned tone. The optional tone is controlled by our player.
+      String channel="pre_prayer_cancellable_v6";
       if(Build.VERSION.SDK_INT>=26){
-       NotificationChannel n=new NotificationChannel(silent?SILENT:TONE,PrayerLocale.texts(c)[0]+(silent?" — "+PrayerLocale.texts(c)[5]:""),silent?NotificationManager.IMPORTANCE_LOW:NotificationManager.IMPORTANCE_DEFAULT);
-       if(silent)n.setSound(null,null);else n.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-       nm.createNotificationChannel(n);
+       NotificationChannel n=new NotificationChannel(channel,PrayerLocale.texts(c)[0],NotificationManager.IMPORTANCE_LOW);
+       n.setSound(null,null);n.enableVibration(false);nm.createNotificationChannel(n);
       }
       Intent stop=new Intent(c,PrayerExtrasReceiver.class).setAction(STOP).putExtra("i",i);
       PendingIntent stopIntent=PendingIntent.getBroadcast(c,9700+i,stop,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-      NotificationCompat.Builder b=new NotificationCompat.Builder(c,silent?SILENT:TONE).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(PrayerLocale.texts(c)[0]+": "+PrayerLocale.name(c,i)).setContentText(PrayerLocale.texts(c)[6].replace("{n}",String.valueOf(prefs(c).getInt("minutes_"+i,0)))).setAutoCancel(true).setOnlyAlertOnce(true).addAction(0,PrayerLocale.texts(c)[2],stopIntent);
-      if(silent)b.setSilent(true);else if(Build.VERSION.SDK_INT<26)b.setDefaults(Notification.DEFAULT_SOUND);
+      NotificationCompat.Builder b=new NotificationCompat.Builder(c,channel).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(PrayerLocale.texts(c)[0]+": "+PrayerLocale.name(c,i)).setContentText(PrayerLocale.texts(c)[6].replace("{n}",String.valueOf(prefs(c).getInt("minutes_"+i,0)))).setAutoCancel(true).setOnlyAlertOnce(true).addAction(0,PrayerLocale.texts(c)[2],stopIntent);
+      b.setSilent(true);
       nm.notify(9800+i,b.build());
+      if(!silent&&(Build.VERSION.SDK_INT<26||nm.getNotificationChannel(channel).getImportance()!=NotificationManager.IMPORTANCE_NONE))
+        PeriodicReminderService.startPreTone(c,i);
     }
-    static void stopNotification(Context c,int i){if(i<0||i>=5)return;NotificationManager m=c.getSystemService(NotificationManager.class);if(m!=null)m.cancel(9800+i);}
+    static void stopNotification(Context c,int i){if(i<0||i>=5)return;NotificationManager m=c.getSystemService(NotificationManager.class);if(m!=null)m.cancel(9800+i);PeriodicReminderService.stopPreTone(c,i);}
 }

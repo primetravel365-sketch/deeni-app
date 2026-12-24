@@ -1,0 +1,99 @@
+package com.deeni.app;
+
+import android.app.*;
+import android.content.*;
+import android.media.*;
+import android.os.*;
+import androidx.core.app.NotificationCompat;
+
+/** Cancellable spoken reminder. Adhan/iqama must always win, even if reminder has started. */
+public class PeriodicReminderService extends Service {
+    private static final String CHANNEL="periodic_playback_v6",STOP="com.deeni.app.PERIODIC_STOP_V6";
+    private static final int NOTIFICATION=9861;
+    private static final String PRE="com.deeni.app.PRE_TONE_V6";
+    private int prePrayer=-1;
+    static void startPreTone(Context c,int prayer){
+        if(PeriodicReminderScheduler.prayerHasPriority(c))return;
+        try{androidx.core.content.ContextCompat.startForegroundService(c,new Intent(c,PeriodicReminderService.class).setAction(PRE).putExtra("prayer",prayer));}catch(Exception ignored){}
+    }
+    static void stopPeriodicOnly(){PeriodicReminderService service=running;if(service!=null&&service.prePrayer<0)service.finish();}
+    static void stopPreTone(Context c,int prayer){
+        PeriodicReminderService service=running;
+        if(service!=null&&service.prePrayer==prayer)service.finish();
+    }
+    private static volatile PeriodicReminderService running;
+    private MediaPlayer player;
+    private AudioManager audio;
+    private AudioFocusRequest focus;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final AudioManager.OnAudioFocusChangeListener focusListener=change->{if(change<0)finish();};
+    private static final int[] SOUNDS={R.raw.periodic_reminder_sound,R.raw.periodic_salawat,R.raw.periodic_istighfar,R.raw.periodic_tasbih,R.raw.periodic_lailaha};
+    @Override public IBinder onBind(Intent i){return null;}
+    static boolean isPlaying(){return running!=null&&running.player!=null;}
+    static void stopPlayback(Context c){
+        PeriodicReminderService service=running;
+        if(service!=null)service.finish();
+        else {try{c.stopService(new Intent(c,PeriodicReminderService.class));}catch(Exception ignored){}}
+    }
+    @Override public int onStartCommand(Intent i,int flags,int id){
+        if(i==null||STOP.equals(i.getAction())){finish();return START_NOT_STICKY;}
+        boolean pre=PRE.equals(i.getAction());
+        if(!pre&&!PeriodicReminderScheduler.ACTION.equals(i.getAction())){finish();return START_NOT_STICKY;}
+        if(!pre&&running==this&&prePrayer>=0&&player!=null)return START_NOT_STICKY;
+        prePrayer=pre?i.getIntExtra("prayer",-1):-1;
+        // Post immediately to satisfy the foreground-service start contract, even if prayer won the race.
+        try{startForeground(NOTIFICATION,notification());}catch(Exception e){finish();return START_NOT_STICKY;}
+        if((!pre&&PeriodicReminderScheduler.minutes(this)==0)||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
+        release();running=this;
+        try{
+            AudioAttributes attr=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            audio=(AudioManager)getSystemService(AUDIO_SERVICE);
+            if(audio==null||audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL){finish();return START_NOT_STICKY;}
+            int granted;
+            if(Build.VERSION.SDK_INT>=26){
+                focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attr).setOnAudioFocusChangeListener(focusListener).build();
+                granted=audio.requestAudioFocus(focus);
+            }else granted=audio.requestAudioFocus(focusListener,AudioManager.STREAM_NOTIFICATION,AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED||PeriodicReminderScheduler.prayerHasPriority(this)){finish();return START_NOT_STICKY;}
+            int index=PrayerExtras.prefs(this).getInt("periodic_index",0)%SOUNDS.length;
+            if(index<0)index=0;
+            if(pre){
+                player=new MediaPlayer();
+                player.setAudioAttributes(attr);
+                player.setDataSource(this,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+                player.prepare();
+            }else player=MediaPlayer.create(this,SOUNDS[index],attr,AudioManager.AUDIO_SESSION_ID_GENERATE);
+            if(player==null){finish();return START_NOT_STICKY;}
+            player.setOnCompletionListener(p->finish());
+            player.setOnErrorListener((p,w,e)->{finish();return true;});
+            if(PeriodicReminderScheduler.prayerHasPriority(this)){finish();return START_NOT_STICKY;}
+            player.start();
+            if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
+            handler.postDelayed(this::finish,30000L);
+        }catch(Exception e){finish();}
+        return START_NOT_STICKY;
+    }
+    private Notification notification(){
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        String[] locale=PrayerLocale.playback(this);
+        if(Build.VERSION.SDK_INT>=26&&nm!=null){
+            NotificationChannel ch=new NotificationChannel(CHANNEL,locale[5],NotificationManager.IMPORTANCE_LOW);
+            ch.setSound(null,null);ch.enableVibration(false);nm.createNotificationChannel(ch);
+        }
+        PendingIntent stop=PendingIntent.getService(this,9862,new Intent(this,PeriodicReminderService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        return new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon).setContentTitle(prePrayer>=0?PrayerLocale.texts(this)[0]:locale[5])
+                .setContentText(locale[6]).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setSilent(true)
+                .setContentIntent(stop).addAction(0,locale[3],stop).build();
+    }
+    private void release(){
+        handler.removeCallbacksAndMessages(null);
+        if(player!=null){try{player.stop();}catch(Exception ignored){}try{player.release();}catch(Exception ignored){}player=null;}
+        if(audio!=null){try{if(Build.VERSION.SDK_INT>=26&&focus!=null)audio.abandonAudioFocusRequest(focus);else audio.abandonAudioFocus(focusListener);}catch(Exception ignored){}}
+        focus=null;audio=null;
+    }
+    private void finish(){
+        release();if(running==this)running=null;
+        try{stopForeground(true);}catch(Exception ignored){}stopSelf();
+    }
+    @Override public void onDestroy(){release();if(running==this)running=null;super.onDestroy();}
+}

@@ -15,6 +15,7 @@ public class BootReceiver extends BroadcastReceiver {
         try {
             AzanScheduler.rearmAllFromPersisted(context);
             PrayerExtras.rearm(context);
+            PeriodicReminderScheduler.rearm(context);
         } catch (Exception ignore) {}
     }
 }

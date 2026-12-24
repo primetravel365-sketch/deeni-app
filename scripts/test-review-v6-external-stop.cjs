@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('www/index.html','utf8');
+const a=html.indexOf('let externalStatusVersion=0;'),b=html.indexOf('window.IslApproved={',a);
+assert(a>=0&&b>a);
+const elements=Object.fromEntries(['v6-external-status','v6-external-enable','v6-external-disable','v6-external-panel'].map(k=>[k,{hidden:true,textContent:''}]));
+let consent=false,connected=false,quick=true,opened=0;
+const status=()=>({consented:consent,connected,quickStop:quick,available:consent&&connected&&quick});
+let api={externalStopStatus:async()=>status(),enableExternalStop:async(input)=>{assert.equal(input.consent,true);opened++;consent=true;return status()},disableExternalStop:async()=>{consent=false;connected=false;return status()}};
+const ctx=vm.createContext({$:k=>elements[k],native:()=>api});
+vm.runInContext(html.slice(a,b),ctx);
+const run=s=>vm.runInContext(s,ctx);
+(async()=>{
+ await run('refreshExternalStop()');
+ assert.equal(elements['v6-external-status'].textContent,'غير مفعّل');
+ run('openExternalStop()');assert.equal(opened,0);assert.equal(elements['v6-external-panel'].hidden,false);
+ run('cancelExternalStop()');assert.equal(opened,0);
+ run('openExternalStop()');await run('acceptExternalStop()');assert.equal(opened,1);assert.equal(consent,true);assert.match(elements['v6-external-status'].textContent,/في انتظار/);
+ connected=true;await run('refreshExternalStop()');assert.equal(elements['v6-external-status'].textContent,'مفعّل خارج التطبيق');
+ quick=false;await run('refreshExternalStop()');assert.equal(elements['v6-external-status'].textContent,'الإيقاف السريع متوقف في التطبيق');
+ await run('disableExternalStop()');assert.equal(consent,false);assert.equal(connected,false);
+ api=null;run('openExternalStop()');assert.equal(opened,1);assert.equal(elements['v6-external-status'].textContent,'يتطلب تطبيق أندرويد المثبت');
+ const xml=fs.readFileSync('android/app/src/main/res/xml/optional_volume_stop.xml','utf8');
+ assert.match(xml,/canRetrieveWindowContent="false"/);assert.match(xml,/canRequestFilterKeyEvents="true"/);assert.match(xml,/isAccessibilityTool="false"/);
+ const service=fs.readFileSync('android/app/src/main/java/com/deeni/app/OptionalVolumeStopService.java','utf8');
+ assert.match(service,/onAccessibilityEvent\(AccessibilityEvent ignored\)\{\}/);assert.doesNotMatch(service,/getRootInActiveWindow|dispatchGesture|Log\.|setStreamVolume/);
+ console.log('PASS: explicit consent, cancel, status, disable, browser fallback and restricted native metadata.');
+})().catch(e=>{console.error(e);process.exitCode=1});

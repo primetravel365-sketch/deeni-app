@@ -1,33 +1,43 @@
 package com.deeni.app;
 
 import android.os.Bundle;
+import android.content.Context;
+import java.lang.ref.WeakReference;
 import android.view.KeyEvent;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    private int capturedVolumeKey = -1;
-    @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        int key=event.getKeyCode();
-        if (key==KeyEvent.KEYCODE_VOLUME_UP || key==KeyEvent.KEYCODE_VOLUME_DOWN || key==KeyEvent.KEYCODE_VOLUME_MUTE) {
-            if (event.getAction()==KeyEvent.ACTION_UP && key==capturedVolumeKey) {
-                capturedVolumeKey=-1; return true;
-            }
-            if (event.getAction()==KeyEvent.ACTION_DOWN) {
-                if (capturedVolumeKey==key) return true;
-                boolean prayer=AzanPlaybackService.isPrayerPlaying();
-                boolean web=PrayerExtrasPlugin.webAudioActive;
-                if (PrayerExtras.quick(this) && (prayer || web)) {
-                    capturedVolumeKey=key;
-                    if (prayer) AzanPlaybackService.stopAll(this);
-                    if (web && getBridge()!=null && getBridge().getWebView()!=null) {
-                        PrayerExtrasPlugin.webAudioActive=false;
-                        getBridge().getWebView().evaluateJavascript("window.IslApproved?.stopWebSound()",null);
-                    }
-                    return true; // consume key; do not alter system volume
-                }
-            }
+    private static WeakReference<MainActivity> current=new WeakReference<>(null);
+    private final VolumeStopGate gate=new VolumeStopGate();
+    static boolean canStopOwnWebAudio(){
+        MainActivity activity=current.get();
+        return PrayerExtrasPlugin.webAudioActive&&activity!=null&&!activity.isDestroyed()
+                &&activity.getBridge()!=null&&activity.getBridge().getWebView()!=null;
+    }
+    static boolean ownAudioPlaying(){
+        return AzanPlaybackService.isPrayerPlaying()||PeriodicReminderService.isPlaying()||canStopOwnWebAudio();
+    }
+    static void stopOwnAudio(Context context){
+        if(AzanPlaybackService.isPrayerPlaying())AzanPlaybackService.stopAll(context);
+        if(PeriodicReminderService.isPlaying())PeriodicReminderService.stopPlayback(context);
+        if(canStopOwnWebAudio()){
+            MainActivity activity=current.get();
+            if(activity!=null)activity.runOnUiThread(()->{
+                if(!canStopOwnWebAudio()||current.get()!=activity)return;
+                PrayerExtrasPlugin.webAudioActive=false;
+                activity.getBridge().getWebView().evaluateJavascript("window.IslApproved?.stopWebSound()",null);
+            });
         }
-        return super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        int decision=gate.decide(event.getKeyCode(),event.getAction(),event.getRepeatCount(),PrayerExtras.quick(this),ownAudioPlaying());
+        if(decision==VolumeStopGate.STOP_AND_CONSUME)stopOwnAudio(this);
+        return decision!=VolumeStopGate.PASS||super.dispatchKeyEvent(event);
+    }
+    @Override public void onDestroy(){
+        gate.clear();
+        if(current.get()==this){current.clear();PrayerExtrasPlugin.webAudioActive=false;}
+        super.onDestroy();
     }
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -41,5 +51,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PreciseAddressPlugin.class);
         registerPlugin(PrayerExtrasPlugin.class);
         super.onCreate(savedInstanceState);
+        current=new WeakReference<>(this);
     }
 }

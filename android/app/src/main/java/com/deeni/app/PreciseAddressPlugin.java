@@ -13,12 +13,12 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.Semaphore;
 
 /** Reverse-geocodes only a GPS fix supplied by the app, never inventing a house number. */
 @CapacitorPlugin(name = "PreciseAddress")
 public class PreciseAddressPlugin extends Plugin {
-    private static final AtomicBoolean busy = new AtomicBoolean(false);
+    private static final Semaphore inFlight = new Semaphore(2);
 
     @PluginMethod
     public void reverse(PluginCall call) {
@@ -29,18 +29,29 @@ public class PreciseAddressPlugin extends Plugin {
             call.resolve(new JSObject()); return;
         }
         if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED || !Geocoder.isPresent() || !busy.compareAndSet(false, true)) {
+                != PackageManager.PERMISSION_GRANTED || !Geocoder.isPresent() || !inFlight.tryAcquire()) {
             call.resolve(new JSObject()); return;
         }
         // Legacy synchronous API also works on current Android when called off the UI thread.
-        // Only a single request may be in flight; the web layer has a bounded fallback timeout.
+        // At most two requests may be in flight so a refined fix can replace an earlier one.
         new Thread(() -> {
             JSObject result = new JSObject();
             try {
-                Geocoder geocoder = new Geocoder(getContext().getApplicationContext(), new Locale("ar"));
-                List<Address> addresses = geocoder.getFromLocation(lat, lon, 1);
+                String lang=call.getString("language","ar");
+                if("ku".equals(lang))lang="ckb";else if("prs".equals(lang))lang="fa-AF";
+                Geocoder geocoder = new Geocoder(getContext().getApplicationContext(), Locale.forLanguageTag(lang));
+                List<Address> addresses = geocoder.getFromLocation(lat, lon, 5);
                 if (addresses != null && !addresses.isEmpty()) {
                     Address a = addresses.get(0);
+                    if(accuracy<=15){
+                        Address nearest=null;float closest=Float.MAX_VALUE;
+                        for(Address candidate:addresses){
+                            if(candidate.getSubThoroughfare()==null||candidate.getThoroughfare()==null||!candidate.hasLatitude()||!candidate.hasLongitude())continue;
+                            float[] near=new float[1];Location.distanceBetween(lat,lon,candidate.getLatitude(),candidate.getLongitude(),near);
+                            if(near[0]<=15&&near[0]<closest){nearest=candidate;closest=near[0];}
+                        }
+                        if(nearest!=null)a=nearest;
+                    }
                     put(result, "country", a.getCountryName());
                     put(result, "state", a.getAdminArea());
                     put(result, "city", a.getLocality());
@@ -55,7 +66,7 @@ public class PreciseAddressPlugin extends Plugin {
             } catch (Exception unavailable) {
                 // The web layer can use the existing fallback providers.
             } finally {
-                busy.set(false);
+                inFlight.release();
                 call.resolve(result);
             }
         }, "deeni-address").start();

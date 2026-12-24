@@ -117,6 +117,7 @@ public class AzanPlaybackService extends Service {
         fajrFollowupStarted = false;
         adhanStarted = false;
         activePrayerKey = intent != null ? intent.getStringExtra("key") : null;
+        PeriodicReminderService.stopPlayback(this);
         scheduledAtMillis = intent == null ? 0L : intent.getLongExtra("prayerAtMillis",
                 intent.getLongExtra("scheduledAtMillis", 0L));
         String prayerName = intent != null ? intent.getStringExtra("name") : null;
@@ -391,7 +392,7 @@ public class AzanPlaybackService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "تشغيل الأذان الكامل",
+                NotificationChannel ch = new NotificationChannel(CHANNEL_ID, PrayerLocale.playback(this)[8],
                         NotificationManager.IMPORTANCE_LOW);
                 ch.setDescription("إشعار مرافق أثناء تشغيل صوت الأذان الكامل — بدون صوت خاص به (الصوت الفعلي بيتشغّل بشكل مستقل عن الإشعار نفسه)");
                 ch.setSound(null, null);
@@ -411,16 +412,19 @@ public class AzanPlaybackService extends Service {
         PendingIntent stopPending = PendingIntent.getBroadcast(this, 7802, stopIntent, piFlags);
 
         boolean iqama = PrayerPlaybackStop.isIqama(activePrayerKey);
-        String title = prayerName != null ? ((iqama ? "إقامة " : "أذان ") + prayerName + " 🕌") : "تنبيه الصلاة 🕌";
+        String[] locale=PrayerLocale.playback(this);
+        String name=PrayerLocale.prayerName(this,activePrayerKey,prayerName);
+        String title=name!=null?((iqama?locale[1]:locale[0])+" "+name+" 🕌"):locale[7]+" 🕌";
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
                 .setOnlyAlertOnce(true)
-                .setContentText("جاري تشغيل تنبيه الصلاة — اضغط إيقاف")
+                .setContentText(locale[2])
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setSmallIcon(getApplicationInfo().icon)
                 .setOngoing(true)
                 .setContentIntent(stopPending)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
-                .addAction(0, iqama ? "إيقاف الإقامة" : "إيقاف", stopPending)
+                .addAction(0, iqama ? locale[4] : locale[3], stopPending)
                 .build();
     }
 

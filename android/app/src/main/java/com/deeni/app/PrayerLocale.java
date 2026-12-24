@@ -18,4 +18,20 @@ final class PrayerLocale {
  }}
  static String name(Context c,int i){return texts(c)[7+i];}
  static String locale(Context c){String l=language(c);return "ku".equals(l)?"ckb":"prs".equals(l)?"fa-AF":l;}
+
+ static String[] playback(Context c){switch(language(c)){
+  default: return new String[]{"أذان","إقامة","جاري تشغيل تنبيه الصلاة — اضغط إيقاف","إيقاف","إيقاف الإقامة","إذكارات دورية","إيقاف","تنبيه الصلاة","تشغيل الأذان الكامل"};
+  case "en": return new String[]{"Adhan","Iqama","Prayer alert playing — tap Stop","Stop","Stop iqama","Periodic reminders","Stop","Prayer alert","Full adhan playback"};
+  case "ur": return new String[]{"اذان","اقامت","نماز کی اطلاع چل رہی ہے — روکیں دبائیں","روکیں","اقامت روکیں","وقفے وقفے سے یاد دہانی","روکیں","نماز کی اطلاع","مکمل اذان چلائیں"};
+  case "fa": return new String[]{"اذان","اقامه","اعلان نماز در حال پخش — توقف را بزنید","توقف","توقف اقامه","یادآوری‌های دوره‌ای","توقف","اعلان نماز","پخش اذان کامل"};
+  case "ku": return new String[]{"بانگ","ئیقامە","ئاگادارکردنەوەی نوێژ لێدەدرێت — وەستاندن دابگرە","وەستاندن","ئیقامە بوەستێنە","بیرخستنەوەی خولی","وەستاندن","ئاگادارکردنەوەی نوێژ","لێدانی بانگی تەواو"};
+  case "ru": return new String[]{"Азан","Икама","Идёт уведомление о молитве — нажмите «Стоп»","Стоп","Остановить икаму","Периодические напоминания","Стоп","Уведомление о молитве","Воспроизведение полного азана"};
+  case "id": return new String[]{"Azan","Ikamah","Notifikasi salat diputar — ketuk Hentikan","Hentikan","Hentikan ikamah","Pengingat berkala","Hentikan","Notifikasi salat","Pemutaran azan lengkap"};
+  case "ms": return new String[]{"Azan","Iqamah","Pemberitahuan solat dimainkan — tekan Henti","Henti","Hentikan iqamah","Peringatan berkala","Henti","Pemberitahuan solat","Main balik azan penuh"};
+  case "hi": return new String[]{"अज़ान","इक़ामत","नमाज़ सूचना चल रही है — रोकें दबाएँ","रोकें","इक़ामत रोकें","नियमित अनुस्मारक","रोकें","नमाज़ सूचना","पूर्ण अज़ान प्लेबैक"};
+  case "tr": return new String[]{"Ezan","Kamet","Namaz bildirimi çalıyor — Durdur'a dokunun","Durdur","Kameti durdur","Düzenli hatırlatmalar","Durdur","Namaz bildirimi","Tam ezan oynatma"};
+  case "ps": return new String[]{"اذان","اقامت","د لمانځه خبرتیا غږېږي — ودرول کېکاږئ","ودرول","اقامت ودروئ","دوره‌يي خبرتیاوې","ودرول","د لمانځه خبرتیا","د بشپړ اذان غږول"};
+  case "prs": return new String[]{"اذان","اقامه","اعلان نماز در حال پخش — توقف را بزنید","توقف","توقف اقامه","یادآوری‌های دوره‌ای","توقف","اعلان نماز","پخش اذان کامل"};
+ }}
+ static String prayerName(Context c,String key,String fallback){if(key!=null&&key.startsWith("iqama_"))key=key.substring(6);int i=PrayerExtras.index(key);return i>=0?name(c,i):fallback;}
 }
