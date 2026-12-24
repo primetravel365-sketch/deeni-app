@@ -211,6 +211,7 @@ public class AzanSoundPlugin extends Plugin {
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
                 JSObject result = new JSObject();
+                result.put("prayerPlaying", AzanPlaybackService.isPrayerPlaying());
                 String key = AzanPlaybackService.currentIqamaKey();
                 if (key != null) {
                     result.put("key", key);
@@ -257,6 +258,7 @@ public class AzanSoundPlugin extends Plugin {
         new Handler(Looper.getMainLooper()).post(() -> {
             try {
                 boolean stopped = false;
+                result.put("prayerPlaying", AzanPlaybackService.isPrayerPlaying());
                 String key = AzanPlaybackService.currentIqamaKey();
                 if (!localOnly && key != null && (requested == null || requested.equals(key))) {
                     long activeOccurrence = AzanPlaybackService.currentOccurrence();

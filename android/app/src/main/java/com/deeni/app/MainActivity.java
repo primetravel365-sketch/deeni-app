@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         // عشان يُستخدم كصوت أذان فعلي في قنوات الإشعارات بدل الإعلان القصير الثابت
         registerPlugin(AzanSoundPlugin.class);
         registerPlugin(CalendarExportPlugin.class);
+        registerPlugin(PreciseAddressPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

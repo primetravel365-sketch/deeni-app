@@ -8,6 +8,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.audiofx.LoudnessEnhancer;
 import android.net.Uri;
@@ -46,6 +48,9 @@ public class AzanPlaybackService extends Service {
     private static AzanPlaybackService runningService;
 
     private MediaPlayer mediaPlayer;
+    private AudioManager audioManager;
+    private AudioFocusRequest prayerFocus;
+    private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {};
     private LoudnessEnhancer loudnessEnhancer;
     private PowerManager.WakeLock wakeLock;
     private Handler failSafeHandler;
@@ -131,11 +136,41 @@ public class AzanPlaybackService extends Service {
             finishPlayback();
             return;
         }
+        requestPrayerFocus();
         acquireWakeLock();
         failSafeHandler = new Handler(Looper.getMainLooper());
         failSafeRunnable = this::finishPlayback;
         failSafeHandler.postDelayed(failSafeRunnable, MAX_DURATION_MS);
         playPrayerSequence(adhan);
+    }
+
+    private void requestPrayerFocus() {
+        try {
+            audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                prayerFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        .setOnAudioFocusChangeListener(focusListener).build();
+                audioManager.requestAudioFocus(prayerFocus);
+            } else {
+                audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_ALARM,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            }
+        } catch (Exception ignored) { /* Alarm playback remains independent of focus availability. */ }
+    }
+
+    private void releasePrayerFocus() {
+        try {
+            if (audioManager != null) {
+                if (Build.VERSION.SDK_INT >= 26 && prayerFocus != null)
+                    audioManager.abandonAudioFocusRequest(prayerFocus);
+                else audioManager.abandonAudioFocus(focusListener);
+            }
+        } catch (Exception ignored) {}
+        prayerFocus = null;
+        audioManager = null;
     }
 
     private void playPrayerSequence(Uri adhan) {
@@ -323,6 +358,8 @@ public class AzanPlaybackService extends Service {
 
     private Uri resolveUri(String soundType, String source) {
         if (source == null || source.length() == 0) return null;
+        // Previously scheduled alarms may still refer to the retired duplicate.
+        if ("sheikh_mansour_zahrani".equals(source) && "bundled".equals(soundType)) source = "sheikh_nasser_qatami";
         try {
             if ("real".equals(soundType)) {
                 // Never stream the adhan. Only a locally cached content URI is allowed.
@@ -388,6 +425,7 @@ public class AzanPlaybackService extends Service {
     }
 
     private void releasePlaybackResources() {
+        releasePrayerFocus();
         try {
             if (failSafeHandler != null && failSafeRunnable != null) {
                 failSafeHandler.removeCallbacksAndMessages(null);
@@ -463,6 +501,10 @@ public class AzanPlaybackService extends Service {
     }
 
     // Main-looper only. One-time stop: does not touch AlarmManager or saved preferences.
+    static boolean isPrayerPlaying() {
+        return runningService != null && runningService.activePrayerKey != null;
+    }
+
     static String currentIqamaKey() {
         AzanPlaybackService service = runningService;
         return service != null && PrayerPlaybackStop.isIqama(service.activePrayerKey)

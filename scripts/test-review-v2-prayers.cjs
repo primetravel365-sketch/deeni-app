@@ -102,7 +102,8 @@ const v=s=>vm.runInContext(s,context);
  // Voice chooser: direct selection, Fajr-only visibility, apply-all protection.
  context.activeAzanPrayerKey="fajr";context.applyMuezzinToAll=true;context.azanPreviewPlayingIdx=null;
  context.muezzinPreviewSrc=()=>"data:test";context.syncRealAzanSounds=()=>{};
- context.activate=()=>{};context.stopAzanPreview=()=>{};
+ context.activate=()=>{};context.stopAzanPreview=()=>{};context.stopManualAudio=()=>{};
+ vm.runInContext(between("function saveMuezzinPrefs(){","(function migrateMuezzinPrefs()"),context);
  vm.runInContext(between("function syncAzanApplyAllSwitch(){","function toggleAzanPreview(t){"),context);
  v("renderAzanMuezzinList()");
  v("muezzins[0].note='SOURCE SHOULD NOT SHOW'");v("renderAzanMuezzinList()");assert.match(elem("azan-muezzin-list").innerHTML,/مخصص لاذان الفجر/);assert(!elem("azan-muezzin-list").innerHTML.includes('SOURCE SHOULD NOT SHOW'));assert.equal((elem("azan-muezzin-list").innerHTML.match(/class="reciter-note"/g)||[]).length,1);

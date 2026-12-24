@@ -1,0 +1,44 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const html=fs.readFileSync('www/index.html','utf8');
+function between(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i);return html.slice(i,j)}
+(async()=>{
+ const state=new Map([['deeni_muezzin_prefs_v2',JSON.stringify({fajr:21,dhuhr:2,asr:6,maghrib:14,isha:21})]]);
+ const ctx=vm.createContext({localStorage:{getItem:k=>state.get(k)||null,setItem:(k,v)=>state.set(k,v)}});
+ vm.runInContext(between('const muezzins=[','let activeAzanPrayerKey='),ctx);
+ const key=k=>vm.runInContext('muezzins[selectedMuezzin.'+k+'].rawKey',ctx);
+ assert.equal(key('fajr'),'sheikh_omar_sunbul_fajr');assert.equal(key('dhuhr'),'sheikh_nasser_qatami');
+ assert.equal(key('asr'),'sheikh_nasser_qatami');assert.equal(key('maghrib'),'sheikh_abdulmajid_suraihi');
+ assert.notEqual(key('isha'),'sheikh_omar_sunbul_fajr');assert.equal(vm.runInContext('muezzins.length',ctx),21);
+ assert(!html.includes('"sheikh_mansour_zahrani":"data:'));assert(!html.includes('name:"الشيخ منصور الزهراني"'));
+ console.log('PASS: retired voice removed, indexed preferences migrate to correct stable keys, Fajr restricted');
+ const audioCtx=vm.createContext({document:{addEventListener(){}},queueMicrotask,console});
+ vm.runInContext(between('<script id="exclusive-audio-v4">','</script>').replace('<script id="exclusive-audio-v4">',''),audioCtx);
+ let rejectOld; const events=[];
+ const make=name=>({paused:true,play(){this.paused=false;events.push(name+' play');return Promise.resolve()},pause(){this.paused=true;events.push(name+' stop')}});
+ audioCtx.a=make('a');audioCtx.b=make('b');audioCtx.c=make('c');audioCtx.a.play=function(){this.paused=false;return new Promise((_,rej)=>rejectOld=rej)};
+ audioCtx.cleanupA=()=>events.push('cleanup a');audioCtx.cleanupB=()=>events.push('cleanup b');audioCtx.cleanupC=()=>events.push('cleanup c');
+ const v=x=>vm.runInContext(x,audioCtx);
+ const first=v('exclusiveAudioPlay(a,cleanupA)');await v('exclusiveAudioPlay(b,cleanupB)');rejectOld(Error('AbortError'));await first;
+ assert(audioCtx.a.paused&&!audioCtx.b.paused);assert(events.includes('cleanup a'));
+ await v('exclusiveAudioPlay(c,cleanupC,true)');assert(audioCtx.b.paused&&!audioCtx.c.paused);
+ await v('exclusiveAudioPlay(b,cleanupB)');await Promise.resolve();assert(audioCtx.b.paused&&!audioCtx.c.paused);
+ v('stopManualAudio()');assert(!audioCtx.c.paused);
+ audioCtx.c.pause();await v('exclusiveAudioPlay(b,cleanupB)');v('setNativePrayerBusy(true)');assert(audioCtx.b.paused);await v('exclusiveAudioPlay(b,cleanupB)');assert(audioCtx.b.paused);
+ console.log('PASS: manual audio exclusivity, stale abort ignored, scheduled prayer priority');
+ const fixes=[{latitude:1,longitude:2,accuracy:45},{latitude:1.00001,longitude:2.00001,accuracy:13},{latitude:1.00002,longitude:2.00002,accuracy:7}];
+ const loc=vm.createContext({Date,provider:{getCurrentPosition:async opts=>{assert.equal(opts.enableHighAccuracy,true);assert.equal(opts.maximumAge,0);return {coords:fixes.shift(),timestamp:Date.now()}}}});
+ vm.runInContext(between('async function readFreshLocation(provider){','function acceptLocationFix'),loc);
+ assert.equal((await vm.runInContext('readFreshLocation(provider)',loc)).accuracy,7);
+ vm.runInContext(between('function withLocationAccuracy(address,accuracy){','let detailedAddressPending'),loc);
+ assert.equal(vm.runInContext('withLocationAccuracy({road:"R",house:"42"},7).house',loc),'42');
+ assert.equal(vm.runInContext('withLocationAccuracy({road:"R",house:"42"},23).house',loc),null);
+ assert.equal(vm.runInContext('withLocationAccuracy({house:"42"},7).house',loc),null);
+ console.log('PASS: best fresh GPS sample and strict building-number accuracy gating');
+ const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+ let checked=0;for(const [,source] of scripts){if(!source.trim()||source.trim().startsWith('{'))continue;new vm.Script(source);checked++}
+ console.log('PASS: parsed '+checked+' inline scripts');
+ const b64=html.match(/"sheikh_nasser_qatami":"data:audio\/[^;]+;base64,([^"]+)"/)[1];
+ const audio=fs.readFileSync('android/app/src/main/res/raw/sheikh_nasser_qatami.mp3');
+ assert.equal(crypto.createHash('sha256').update(audio).digest('hex'),crypto.createHash('sha256').update(Buffer.from(b64,'base64')).digest('hex'));
+ console.log('PASS: exact existing Qatami recording packaged offline');
+})().catch(e=>{console.error(e);process.exitCode=1});

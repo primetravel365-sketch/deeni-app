@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'2fa5d34300191fb6271c6d58bc4f7401fd9d3e4b82ccc6d4d25d29469347c36f','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'a6a20c0df2eb141c1e5d0b6a753fa62bb7d61a897bfa17beba369465bc15f8e6','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -46,6 +46,10 @@ for(const file of voices){
   const stat=fs.statSync(path.join(audioDir,file));
   assert.ok(stat.size>10000,'Empty or invalid voice resource: '+file);
 }
+assert.ok(!fs.existsSync(path.join(audioDir,"sheikh_mansour_zahrani.mp3")));
+assert.ok(!fs.existsSync(path.join(base,"sounds/muezzins/sheikh_mansour_zahrani.mp3")));
+assert.ok(fs.existsSync(path.join(audioDir,"sheikh_nasser_qatami.mp3")));
+assert.doesNotMatch(html, /rawKey:"sheikh_mansour_zahrani"|"sheikh_mansour_zahrani":"data:/);
 console.log('Verified',voices.length,'offline muezzin files (content and licensing still require review).');
 const manifest=fs.readFileSync('android/app/src/main/AndroidManifest.xml','utf8');
 assert.match(manifest,/android\.permission\.POST_NOTIFICATIONS/,
