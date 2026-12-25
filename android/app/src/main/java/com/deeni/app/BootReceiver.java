@@ -13,9 +13,9 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         try {
+            PeriodicReminderScheduler.rearm(context);
             AzanScheduler.rearmAllFromPersisted(context);
             PrayerExtras.rearm(context);
-            PeriodicReminderScheduler.rearm(context);
         } catch (Exception ignore) {}
     }
 }

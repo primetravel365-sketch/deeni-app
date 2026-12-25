@@ -23,7 +23,7 @@ final class PrayerExtras {
     static String date(Calendar c){return new SimpleDateFormat("yyyy-MM-dd",Locale.ROOT).format(c.getTime());}
     static boolean allowedMinutes(int m){return m==0||m==5||m==10||m==15;}
     static boolean validLocation(double lat,double lon){return Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;}
-    static boolean quick(Context c){return prefs(c).getBoolean("quickStop",true);}
+    static boolean quick(Context c){return prefs(c).getBoolean("quickStop",false);}
     static boolean exact(Context c){return AzanScheduler.canScheduleExactly(c);}
     static int index(String key){for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(key))return i;return -1;}
     static boolean enabled(Context c,int i){return i>=0&&i<5&&prefs(c).getBoolean("master",false)&&prefs(c).getInt("minutes_"+i,0)>0;}

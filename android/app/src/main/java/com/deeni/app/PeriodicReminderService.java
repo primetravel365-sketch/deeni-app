@@ -38,12 +38,13 @@ public class PeriodicReminderService extends Service {
     @Override public int onStartCommand(Intent i,int flags,int id){
         if(i==null||STOP.equals(i.getAction())){finish();return START_NOT_STICKY;}
         boolean pre=PRE.equals(i.getAction());
+        long generation=i.getLongExtra("generation",-1);
         if(!pre&&!PeriodicReminderScheduler.ACTION.equals(i.getAction())){finish();return START_NOT_STICKY;}
         if(!pre&&running==this&&prePrayer>=0&&player!=null)return START_NOT_STICKY;
         prePrayer=pre?i.getIntExtra("prayer",-1):-1;
         // Post immediately to satisfy the foreground-service start contract, even if prayer won the race.
         try{startForeground(NOTIFICATION,notification());}catch(Exception e){finish();return START_NOT_STICKY;}
-        if((!pre&&PeriodicReminderScheduler.minutes(this)==0)||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
+        if((!pre&&!PeriodicReminderScheduler.canPlay(this,generation))||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
         release();running=this;
         try{
             AudioAttributes attr=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
@@ -66,7 +67,7 @@ public class PeriodicReminderService extends Service {
             if(player==null){finish();return START_NOT_STICKY;}
             player.setOnCompletionListener(p->finish());
             player.setOnErrorListener((p,w,e)->{finish();return true;});
-            if(PeriodicReminderScheduler.prayerHasPriority(this)){finish();return START_NOT_STICKY;}
+            if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
             player.start();
             if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
             handler.postDelayed(this::finish,30000L);

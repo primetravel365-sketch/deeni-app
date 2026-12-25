@@ -52,5 +52,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PrayerExtrasPlugin.class);
         super.onCreate(savedInstanceState);
         current=new WeakReference<>(this);
+        PeriodicReminderScheduler.migrate(this);
     }
 }

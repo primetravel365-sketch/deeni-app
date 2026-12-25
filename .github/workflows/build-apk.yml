@@ -2,7 +2,7 @@ name: بناء تطبيق أندرويد (APK)
 
 on:
   push:
-    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop' ]
+    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization' ]
   workflow_dispatch: {}
 
 jobs:

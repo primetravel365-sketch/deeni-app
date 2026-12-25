@@ -22,8 +22,11 @@ public class PrayerExtrasPlugin extends Plugin {
     }
     @PluginMethod public void externalStopStatus(PluginCall call){call.resolve(externalStatus());}
     @PluginMethod public void setQuickStop(PluginCall call){
-      PrayerExtras.prefs(getContext()).edit().putBoolean("quickStop",Boolean.TRUE.equals(call.getBoolean("enabled",false))).apply();
-      call.resolve(externalStatus());
+      getActivity().runOnUiThread(()->{
+        boolean enabled=Boolean.TRUE.equals(call.getBoolean("enabled",false));
+        if(!PrayerExtras.prefs(getContext()).edit().putBoolean("quickStop",enabled).commit()){call.reject("quick stop storage failed");return;}
+        call.resolve(externalStatus());
+      });
     }
     @PluginMethod public void enableExternalStop(PluginCall call){
       if(!Boolean.TRUE.equals(call.getBoolean("consent",false))){call.reject("explicit consent required");return;}
@@ -60,8 +63,12 @@ public class PrayerExtrasPlugin extends Plugin {
     }
     @PluginMethod public void setPeriodic(PluginCall call){
       Integer n=call.getInt("minutes",0);if(n==null||!PeriodicReminderScheduler.allowed(n)){call.reject("invalid interval");return;}
-      boolean ok=PeriodicReminderScheduler.configure(getContext(),n);
-      JSObject result=new JSObject();result.put("ok",ok);call.resolve(result);
+      getActivity().runOnUiThread(()->{
+        try{
+          boolean ok=PeriodicReminderScheduler.configure(getContext(),n);
+          JSObject result=new JSObject();result.put("ok",ok);result.put("minutes",PeriodicReminderScheduler.minutes(getContext()));call.resolve(result);
+        }catch(Exception e){call.reject("periodic configuration failed",e);}
+      });
     }
     @PluginMethod public void configure(PluginCall call){
       try{

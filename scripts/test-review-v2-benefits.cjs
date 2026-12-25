@@ -9,7 +9,8 @@ const plugin={
  checkPermissions:async()=>({display:granted?"granted":"denied"}),
  requestPermissions:async()=>({display:granted?"granted":"denied"}),
  cancel:async({notifications})=>{await sleep(delay);if(failCancel)throw Error("injected cancel failure");for(const n of notifications){calls.push(["cancel",n.id]);pending.delete(n.id)}},
- schedule:async({notifications})=>{await sleep(delay);if(failSchedule)throw Error("injected schedule failure");for(const n of notifications){calls.push(["schedule",n.id]);pending.set(n.id,n)}},
+ createChannel:async()=>{},
+ schedule:async({notifications})=>{await sleep(delay);if(failSchedule)throw Error("injected schedule failure");for(const n of notifications){calls.push(["schedule",n.id]);if(n.schedule)pending.set(n.id,n);else delivered.set(n.id,n)}},
  getPending:async()=>({notifications:[...pending.values()]}),
  getDeliveredNotifications:async()=>({notifications:[...delivered.values()]}),
  removeDeliveredNotifications:async({notifications})=>{notifications.forEach(n=>delivered.delete(n.id))}
@@ -24,7 +25,7 @@ function element(id){
 }
 let active=element("benefits");
 const context=vm.createContext({
- console:{error(){},warn(){}},localStorage,Date,Promise,Set,
+ console:{error(){},warn(){}},localStorage,Date,Promise,Set,Intl,appLanguage:"ar",useWesternNumerals:true,loadLocalProfile:()=>({name:"أحمد",gender:"male"}),
  getNativeNotif:()=>isNative?plugin:null,
  document:{getElementById:element,querySelector:()=>active,documentElement:{removeAttribute(){}}},
  toArabicDigits:v=>String(v),pad2:v=>String(v).padStart(2,"0"),ayahWord:()=> "آيات",
@@ -54,7 +55,7 @@ run("loadBenefitState();renderBenefits()");
  console.log("PASS stale benefit alarms cancelled at startup, unrelated alarms preserved");
  // All four switches really schedule their own independent reminder.
  for(const key of ["wird","kahf","mulk","tahfeez"])await run("toggleBenefit("+JSON.stringify(key)+")");
- for(let id=200;id<204;id++)assert(pending.has(id));
+ for(let id=200;id<204;id++){assert(pending.has(id));assert.match(pending.get(id).body,/أخي أحمد/);assert.match(delivered.get(id+40).body,/أخي أحمد/);}
  assert.deepEqual(JSON.parse(JSON.stringify(pending.get(201).schedule.on)),{hour:11,minute:0,second:0,weekday:6});
  assert.deepEqual(JSON.parse(JSON.stringify(pending.get(200).schedule.on)),{hour:18,minute:0,second:0});
  assert.deepEqual(JSON.parse(JSON.stringify(pending.get(202).schedule.on)),{hour:22,minute:0,second:0});

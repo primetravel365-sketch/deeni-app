@@ -1,3 +1,22 @@
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotificationRestoreReceiver.java b/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotificationRestoreReceiver.java
+index 134fd06..970b957 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotificationRestoreReceiver.java
++++ b/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotificationRestoreReceiver.java
+@@ -27,6 +27,14 @@ public class LocalNotificationRestoreReceiver extends BroadcastReceiver {
+         ArrayList<LocalNotification> notifications = new ArrayList<>(ids.size());
+         ArrayList<LocalNotification> updatedNotifications = new ArrayList<>();
+         for (String id : ids) {
++            // Islamiyat V7 retired periodic reminder IDs must not be restored after a reboot.
++            try {
++                int value = Integer.parseInt(id);
++                if (value >= 500 && value < 800) {
++                    storage.deleteNotification(id);
++                    continue;
++                }
++            } catch (NumberFormatException ignored) {}
+             LocalNotification notification = storage.getSavedNotification(id);
+             if (notification == null) {
+                 continue;
 diff --git a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/NotificationChannelManager.java b/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/NotificationChannelManager.java
 index b2ea880..c4dcbf7 100644
 --- a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/NotificationChannelManager.java
@@ -38,10 +57,42 @@ index b2ea880..c4dcbf7 100644
              }
              notificationManager.createNotificationChannel(notificationChannel);
 diff --git a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.java b/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.java
-index 0a5c0ad..a83bb9f 100644
+index 0a5c0ad..e709d16 100644
 --- a/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.java
 +++ b/node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.java
-@@ -71,14 +71,22 @@ public class TimedNotificationPublisher extends BroadcastReceiver {
+@@ -28,6 +28,23 @@ public class TimedNotificationPublisher extends BroadcastReceiver {
+     @Override
+     public void onReceive(Context context, Intent intent) {
+         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
++        // Islamiyat V7: 500–799 are reserved exclusively for retired periodic reminders.
++        // Never post or reschedule them, even if an old alarm/restore races the app upgrade.
++        int retiredId = intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, Integer.MIN_VALUE);
++        if (retiredId >= 500 && retiredId < 800) {
++            new NotificationStorage(context).deleteNotification(Integer.toString(retiredId));
++            int flags = PendingIntent.FLAG_NO_CREATE;
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
++            PendingIntent old = PendingIntent.getBroadcast(context, retiredId, new Intent(context, TimedNotificationPublisher.class), flags);
++            if (old != null) {
++                AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
++                if (alarms != null) alarms.cancel(old);
++                old.cancel();
++            }
++            if (notificationManager != null) notificationManager.cancel(retiredId);
++            return;
++        }
++
+ 
+         Notification notification;
+ 
+@@ -37,6 +54,7 @@ public class TimedNotificationPublisher extends BroadcastReceiver {
+             notification = getParcelableExtraLegacy(intent, NOTIFICATION_KEY);
+         }
+ 
++        if (notification == null) return;
+         notification.when = System.currentTimeMillis();
+ 
+         int id = intent.getIntExtra(LocalNotificationManager.NOTIFICATION_INTENT_KEY, Integer.MIN_VALUE);
+@@ -71,14 +89,22 @@ public class TimedNotificationPublisher extends BroadcastReceiver {
                  flags = flags | PendingIntent.FLAG_MUTABLE;
              }
              PendingIntent pendingIntent = PendingIntent.getBroadcast(context, id, clone, flags);
