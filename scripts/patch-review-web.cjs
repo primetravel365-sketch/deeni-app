@@ -24,8 +24,8 @@ const v71Sha = 'd7e19eb00d68299f3b8d9b3c8916a279785a01ba55c139aeb87da32328a2b8c4
 const v71PatchSha = '978cb7dd8d45f37e8f5a7148786ea961977c8a23e6a5ee507a7a20a9b8b18d41';
 const v72Sha = '388feb20d2fa75a4e8fb65ee864e7fdb4474878628905c5e2d21c206a2697f95';
 const v72PatchSha = '6283c424886d43d195090acbe67182e9b6121335c9cba6f1598430abd292b5db';
-const v73Sha = '3005069f4596a72214202cd0564cd22af347f40f1bb30b5a3e8dfd51e4dff361';
-const v73PatchSha = 'a241e2dff2c969b5b1b44f545a51e20c2d92dd3d1928a23e9a30fc113f3f3110';
+const v73Sha = 'ff84c11e920932c243896e93d5dd57a94fd5f29aed6332042f4792197f3e8b46';
+const v73PatchSha = '37d26191babff17098fae996983fa181a3ab02b163ecb087c219b7f4621e0578';
 const initial = hash(fs.readFileSync(file));
 if (initial !== manifest.approved_sha256 && initial !== v3Sha && initial !== v4Sha && initial !== v5Sha && initial !== v6Sha && initial !== v7Sha && initial !== v71Sha && initial !== v72Sha && initial !== v73Sha) {
   if (initial !== manifest.base_sha256) throw new Error('Unexpected original HTML; refusing to overwrite');
