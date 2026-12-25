@@ -18,8 +18,8 @@ const v5Sha = '2a2678d28a7107d32569b3048a70b1e119be36329635d324cfd5676718b792ba'
 const v5PatchSha = '29baae4a88e8c9bd966f4fca9b3126892ad704b71dd409bdd62d61482fa79255';
 const v6Sha = '06ee3ef3e47c8816baac5dc9d40eb609f9bd7c53b29e4398d2aafb691db1ef76';
 const v6PatchSha = '4ccf731567097bf93759ba9603c460d220d7e92a4096ee4683d0ca68414a863f';
-const v7Sha = '03b45acdb337657cb126395f60943b6983db8bc70fcebccd3b56746040a4e2d4';
-const v7PatchSha = '46ccca093f78ee343e32b3efc092d99395bd6c33b1f20c63af7436357c0ec2fc';
+const v7Sha = 'c77bcdba4fc502c7251537c1b52b8695be3c4c9b9c8b3007de49a5edd473afc9';
+const v7PatchSha = '336e8bce05ebdcb09702a2e2f484fb30383ecde449bb8d80d0a8925cd033416f';
 const initial = hash(fs.readFileSync(file));
 if (initial !== manifest.approved_sha256 && initial !== v3Sha && initial !== v4Sha && initial !== v5Sha && initial !== v6Sha && initial !== v7Sha) {
   if (initial !== manifest.base_sha256) throw new Error('Unexpected original HTML; refusing to overwrite');
