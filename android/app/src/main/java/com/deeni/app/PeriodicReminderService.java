@@ -76,9 +76,9 @@ public class PeriodicReminderService extends Service {
             player.setOnCompletionListener(p->finish());
             player.setOnErrorListener((p,w,e)->{finish();return true;});
             if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
-            player.start();
             safeControls=new SafePlaybackControls(this,ScreenStopGate.Kind.REMINDER,notificationTitle(),this::finish);
             safeControls.start();
+            player.start();
             updateNotification();
             if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
             handler.postDelayed(this::finish,30000L);

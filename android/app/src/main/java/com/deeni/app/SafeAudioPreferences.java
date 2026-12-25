@@ -16,7 +16,7 @@ final class SafeAudioPreferences {
         switch(kind){
             case ADHAN:return prefs(c).getBoolean("safe_adhan_v71",true);
             case IQAMA:return prefs(c).getBoolean("safe_iqama_v71",true);
-            default:return prefs(c).getBoolean("safe_reminder_v71",false);
+            default:return prefs(c).getBoolean("safe_reminder_v71",true);
         }
     }
     static boolean media(Context c,ScreenStopGate.Kind kind){

@@ -53,6 +53,7 @@ public class PreciseAddressPlugin extends Plugin {
                         if(nearest!=null)a=nearest;
                     }
                     put(result, "country", a.getCountryName());
+                    put(result, "countryCode", a.getCountryCode());
                     put(result, "state", a.getAdminArea());
                     put(result, "city", a.getLocality());
                     put(result, "area", a.getSubLocality());

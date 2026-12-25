@@ -28,7 +28,7 @@ public class PrayerExtrasPlugin extends Plugin {
         boolean ok=SafeAudioPreferences.save(context,call.getString("screenMode",ScreenStopGate.OFF),
           Boolean.TRUE.equals(call.getBoolean("mediaControls",true)),Boolean.TRUE.equals(call.getBoolean("focusStop",false)),
           Boolean.TRUE.equals(call.getBoolean("adhan",true)),Boolean.TRUE.equals(call.getBoolean("iqama",true)),
-          Boolean.TRUE.equals(call.getBoolean("reminders",false)));
+          Boolean.TRUE.equals(call.getBoolean("reminders",true)));
         if(!ok){call.reject("safe audio settings were not saved");return;}
         AzanPlaybackService.refreshSafeControls();PeriodicReminderService.refreshSafeControls();
         call.resolve(SafeAudioPreferences.status(context));

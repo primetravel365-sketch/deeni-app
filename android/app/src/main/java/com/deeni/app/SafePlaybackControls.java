@@ -23,6 +23,17 @@ final class SafePlaybackControls implements AutoCloseable {
     private final PowerManager power;
     private final ScreenStopGate gate;
     private boolean registered,closed;
+    private final Handler screenHandler=new Handler(Looper.getMainLooper());
+    // Fallback for OEMs which defer or drop a runtime screen broadcast. Active playback only.
+    private final Runnable screenPoll=new Runnable(){
+        @Override public void run(){
+            if(closed||power==null)return;
+            boolean interactive=power.isInteractive();
+            if(gate.update(interactive,interactive,SafeAudioPreferences.included(context,kind),
+                    SafeAudioPreferences.screenMode(context)))stopCurrent();
+            if(!closed)screenHandler.postDelayed(this,200L);
+        }
+    };
     private MediaSession media;
     private final BroadcastReceiver receiver = new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent intent){
@@ -51,6 +62,8 @@ final class SafePlaybackControls implements AutoCloseable {
                 registered=true;
             }catch(Exception ignored){/* The ordinary notification remains usable. */}
         }
+        screenHandler.removeCallbacks(screenPoll);
+        if(power!=null)screenHandler.postDelayed(screenPoll,200L);
         if(media==null&&SafeAudioPreferences.media(context,kind)){
             try{
                 media=new MediaSession(context,"IslamiyatPrayer");
@@ -96,7 +109,7 @@ final class SafePlaybackControls implements AutoCloseable {
     }
     @Override public void close(){
         if(closed)return;
-        closed=true;gate.close();
+        closed=true;screenHandler.removeCallbacks(screenPoll);gate.close();
         if(registered){registered=false;try{context.unregisterReceiver(receiver);}catch(Exception ignored){}}
         releaseMedia();
     }

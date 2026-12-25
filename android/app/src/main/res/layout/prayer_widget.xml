@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
  android:id="@+id/prayer_widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
- android:orientation="vertical" android:gravity="center_vertical|end" android:padding="12dp" android:background="@drawable/prayer_widget_bg" android:layoutDirection="rtl">
- <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="☪ إسلاميات" android:textColor="#FFE1A0" android:textSize="16sp" android:textStyle="bold"/>
- <TextView android:id="@+id/widget_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="12sp"/>
- <TextView android:id="@+id/widget_prayer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="14sp" android:textStyle="bold"/>
- <TextView android:id="@+id/widget_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="30sp" android:textStyle="bold"/>
- <Chronometer android:id="@+id/widget_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFE1A0" android:textSize="14sp"/>
- <TextView android:id="@+id/widget_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFE1A0" android:textSize="12sp"/>
+ android:orientation="vertical" android:gravity="center_vertical|end" android:padding="8dp" android:background="@drawable/prayer_widget_bg" android:layoutDirection="rtl">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="☪ إسلاميات" android:textColor="#FFE1A0" android:textSize="13sp" android:textStyle="bold" android:maxLines="1"/>
+ <TextView android:id="@+id/widget_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="11sp" android:maxLines="1"/>
+ <TextView android:id="@+id/widget_prayer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="12sp" android:textStyle="bold" android:maxLines="2"/>
+ <TextView android:id="@+id/widget_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFF5DF" android:textSize="25sp" android:textStyle="bold" android:maxLines="1"/>
+ <Chronometer android:id="@+id/widget_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFE1A0" android:textSize="12sp"/>
+ <TextView android:id="@+id/widget_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFE1A0" android:textSize="11sp" android:maxLines="2"/>
 </LinearLayout>
