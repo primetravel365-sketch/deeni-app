@@ -3,7 +3,6 @@ package com.deeni.app;
 import android.content.*;
 import android.appwidget.AppWidgetManager;
 import android.os.Build;
-import android.provider.Settings;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
@@ -11,39 +10,28 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class PrayerExtrasPlugin extends Plugin {
     static volatile boolean webAudioActive=false;
     @PluginMethod public void setWebAudioActive(PluginCall call){webAudioActive=Boolean.TRUE.equals(call.getBoolean("active",false));call.resolve();}
-    private JSObject externalStatus(){
-      JSObject result=new JSObject();
-      boolean consent=PrayerExtras.prefs(getContext()).getBoolean(OptionalVolumeStopService.CONSENT,false);
-      boolean connected=OptionalVolumeStopService.connected();
-      boolean quick=PrayerExtras.quick(getContext());
-      result.put("consented",consent);result.put("connected",connected);result.put("quickStop",quick);
-      result.put("available",consent&&connected&&quick);
-      return result;
-    }
-    @PluginMethod public void externalStopStatus(PluginCall call){call.resolve(externalStatus());}
     @PluginMethod public void setQuickStop(PluginCall call){
       getActivity().runOnUiThread(()->{
         boolean enabled=Boolean.TRUE.equals(call.getBoolean("enabled",false));
         if(!PrayerExtras.prefs(getContext()).edit().putBoolean("quickStop",enabled).commit()){call.reject("quick stop storage failed");return;}
-        call.resolve(externalStatus());
+        JSObject result=new JSObject();result.put("enabled",enabled);call.resolve(result);
       });
     }
-    @PluginMethod public void enableExternalStop(PluginCall call){
-      if(!Boolean.TRUE.equals(call.getBoolean("consent",false))){call.reject("explicit consent required");return;}
+    @PluginMethod public void getSafeAudioSettings(PluginCall call){
+      SafeAudioPreferences.clearRetiredConsent(getContext());
+      call.resolve(SafeAudioPreferences.status(getContext()));
+    }
+    @PluginMethod public void setSafeAudioSettings(PluginCall call){
       getActivity().runOnUiThread(()->{
-        try{
-          PrayerExtras.prefs(getContext()).edit().putBoolean(OptionalVolumeStopService.CONSENT,true).apply();
-          getActivity().startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-          call.resolve(externalStatus());
-        }catch(Exception e){
-          PrayerExtras.prefs(getContext()).edit().putBoolean(OptionalVolumeStopService.CONSENT,false).apply();
-          call.reject("accessibility settings unavailable",e);
-        }
+        Context context=getContext();
+        boolean ok=SafeAudioPreferences.save(context,call.getString("screenMode",ScreenStopGate.OFF),
+          Boolean.TRUE.equals(call.getBoolean("mediaControls",true)),Boolean.TRUE.equals(call.getBoolean("focusStop",false)),
+          Boolean.TRUE.equals(call.getBoolean("adhan",true)),Boolean.TRUE.equals(call.getBoolean("iqama",true)),
+          Boolean.TRUE.equals(call.getBoolean("reminders",false)));
+        if(!ok){call.reject("safe audio settings were not saved");return;}
+        AzanPlaybackService.refreshSafeControls();PeriodicReminderService.refreshSafeControls();
+        call.resolve(SafeAudioPreferences.status(context));
       });
-    }
-    @PluginMethod public void disableExternalStop(PluginCall call){
-      PrayerExtras.prefs(getContext()).edit().putBoolean(OptionalVolumeStopService.CONSENT,false).apply();
-      getActivity().runOnUiThread(()->{OptionalVolumeStopService.disableByUser();call.resolve(externalStatus());});
     }
     @PluginMethod public void setLanguage(PluginCall call){
       String language=call.getString("language","ar");if(!language.matches("ar|en|ur|fa|ku|ru|id|ms|hi|tr|ps|prs"))language="ar";

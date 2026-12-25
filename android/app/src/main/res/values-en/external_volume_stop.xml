@@ -1,4 +1,0 @@
-<resources>
-    <string name="external_volume_stop_label">Islamiyat — Quick sound stop</string>
-    <string name="external_volume_stop_description">Optional: intercepts volume keys only while Islamiyat audio plays to stop it. Does not read the screen, store, or transmit key presses.</string>
-</resources>

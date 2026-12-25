@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'c77bcdba4fc502c7251537c1b52b8695be3c4c9b9c8b3007de49a5edd473afc9','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'d7e19eb00d68299f3b8d9b3c8916a279785a01ba55c139aeb87da32328a2b8c4','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');

@@ -1,4 +1,0 @@
-<resources>
-    <string name="external_volume_stop_label">إسلاميات — إيقاف الصوت بسرعة</string>
-    <string name="external_volume_stop_description">خاصية اختيارية: تستقبل أزرار الصوت لإيقاف صوت إسلاميات فقط أثناء تشغيله. لا تقرأ الشاشة أو تسجّل أو ترسل ضغطات الأزرار.</string>
-</resources>

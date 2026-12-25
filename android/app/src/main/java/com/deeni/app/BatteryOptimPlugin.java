@@ -122,20 +122,6 @@ public class BatteryOptimPlugin extends Plugin {
         openPermissionSetting(call, intent);
     }
 
-    @PluginMethod
-    public void getOverlayStatus(PluginCall call) {
-        JSObject result = new JSObject();
-        result.put("allowed", Settings.canDrawOverlays(getContext()));
-        call.resolve(result);
-    }
-
-    @PluginMethod
-    public void requestOverlayAccess(PluginCall call) {
-        Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:" + getContext().getPackageName()));
-        openPermissionSetting(call, intent);
-    }
-
     private void openPermissionSetting(PluginCall call, Intent intent) {
         try {
             startActivityForResult(call, intent, "permissionSettingClosed");

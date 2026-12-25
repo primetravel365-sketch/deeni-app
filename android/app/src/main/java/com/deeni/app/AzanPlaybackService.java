@@ -50,7 +50,9 @@ public class AzanPlaybackService extends Service {
     private MediaPlayer mediaPlayer;
     private AudioManager audioManager;
     private AudioFocusRequest prayerFocus;
-    private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {};
+    private AudioManager.OnAudioFocusChangeListener focusListener;
+    private SafePlaybackControls safeControls;
+    private String activePrayerName;
     private LoudnessEnhancer loudnessEnhancer;
     private PowerManager.WakeLock wakeLock;
     private Handler failSafeHandler;
@@ -121,9 +123,14 @@ public class AzanPlaybackService extends Service {
         scheduledAtMillis = intent == null ? 0L : intent.getLongExtra("prayerAtMillis",
                 intent.getLongExtra("scheduledAtMillis", 0L));
         String prayerName = intent != null ? intent.getStringExtra("name") : null;
+        activePrayerName = prayerName;
         String soundType = intent != null ? intent.getStringExtra("soundType") : null;
         String source = intent != null ? intent.getStringExtra("source") : null;
 
+        // Controls belong to this occurrence only. They never cancel scheduled alarms.
+        ScreenStopGate.Kind kind=PrayerPlaybackStop.isIqama(activePrayerKey)?ScreenStopGate.Kind.IQAMA:ScreenStopGate.Kind.ADHAN;
+        safeControls=new SafePlaybackControls(this,kind,notificationTitle(prayerName),this::stopSelfSafely);
+        safeControls.start();
         ensureChannel();
         try {
             startForeground(NOTIF_ID, buildNotification(prayerName));
@@ -137,7 +144,7 @@ public class AzanPlaybackService extends Service {
             finishPlayback();
             return;
         }
-        requestPrayerFocus();
+        if(!requestPrayerFocus()){stopSelfSafely();return;}
         acquireWakeLock();
         failSafeHandler = new Handler(Looper.getMainLooper());
         failSafeRunnable = this::finishPlayback;
@@ -145,21 +152,32 @@ public class AzanPlaybackService extends Service {
         playPrayerSequence(adhan);
     }
 
-    private void requestPrayerFocus() {
+    private boolean requestPrayerFocus() {
+        final SafePlaybackControls occurrence=safeControls;
         try {
             audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            if (audioManager == null) return;
+            if (audioManager == null) return occurrence==null||!occurrence.stopOnFocusLoss();
+            focusListener=change->{
+                if(occurrence==safeControls&&occurrence!=null)occurrence.focusChanged(change);
+            };
+            int granted;
             if (Build.VERSION.SDK_INT >= 26) {
                 prayerFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                         .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                        .setOnAudioFocusChangeListener(focusListener).build();
-                audioManager.requestAudioFocus(prayerFocus);
+                        .setWillPauseWhenDucked(true)
+                        .setOnAudioFocusChangeListener(focusListener,new Handler(Looper.getMainLooper())).build();
+                granted=audioManager.requestAudioFocus(prayerFocus);
             } else {
-                audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_ALARM,
+                granted=audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_ALARM,
                         AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
             }
-        } catch (Exception ignored) { /* Alarm playback remains independent of focus availability. */ }
+            if(occurrence!=safeControls)return false;
+            return granted==AudioManager.AUDIOFOCUS_REQUEST_GRANTED||occurrence==null||!occurrence.stopOnFocusLoss();
+        } catch (Exception ignored) {
+            // Preserve the previous alarm behavior unless user opted into interruption handling.
+            return occurrence==safeControls&&(occurrence==null||!occurrence.stopOnFocusLoss());
+        }
     }
 
     private void releasePrayerFocus() {
@@ -167,11 +185,10 @@ public class AzanPlaybackService extends Service {
             if (audioManager != null) {
                 if (Build.VERSION.SDK_INT >= 26 && prayerFocus != null)
                     audioManager.abandonAudioFocusRequest(prayerFocus);
-                else audioManager.abandonAudioFocus(focusListener);
+                else if(focusListener!=null) audioManager.abandonAudioFocus(focusListener);
             }
         } catch (Exception ignored) {}
-        prayerFocus = null;
-        audioManager = null;
+        prayerFocus = null;focusListener=null;audioManager = null;
     }
 
     private void playPrayerSequence(Uri adhan) {
@@ -401,6 +418,22 @@ public class AzanPlaybackService extends Service {
         }
     }
 
+    private String notificationTitle(String prayerName){
+        boolean iqama=PrayerPlaybackStop.isIqama(activePrayerKey);
+        String[] locale=PrayerLocale.playback(this);
+        String name=PrayerLocale.prayerName(this,activePrayerKey,prayerName);
+        return name!=null?((iqama?locale[1]:locale[0])+" "+name+" 🕌"):locale[7]+" 🕌";
+    }
+
+    static void refreshSafeControls(){
+        AzanPlaybackService service=runningService;
+        if(service==null||service.safeControls==null||service.activePrayerKey==null)return;
+        service.safeControls.refreshPreferences();
+        try{NotificationManager nm=service.getSystemService(NotificationManager.class);
+            if(nm!=null)nm.notify(NOTIF_ID,service.buildNotification(service.activePrayerName));
+        }catch(Exception ignored){}
+    }
+
     private Notification buildNotification(String prayerName) {
         Intent stopIntent = new Intent(this, AzanAlarmReceiver.class);
         stopIntent.setAction(ACTION_STOP_OCCURRENCE);
@@ -413,8 +446,15 @@ public class AzanPlaybackService extends Service {
 
         boolean iqama = PrayerPlaybackStop.isIqama(activePrayerKey);
         String[] locale=PrayerLocale.playback(this);
-        String name=PrayerLocale.prayerName(this,activePrayerKey,prayerName);
-        String title=name!=null?((iqama?locale[1]:locale[0])+" "+name+" 🕌"):locale[7]+" 🕌";
+        String title=notificationTitle(prayerName);
+        if(safeControls!=null&&safeControls.hasMedia()){
+            Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL_ID):new Notification.Builder(this);
+            return builder.setContentTitle(title).setContentText(locale[2]).setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setSmallIcon(getApplicationInfo().icon).setOnlyAlertOnce(true).setOngoing(true)
+                    .setContentIntent(stopPending).setPriority(Notification.PRIORITY_LOW)
+                    .addAction(android.R.drawable.ic_media_pause,iqama?locale[4]:locale[3],stopPending)
+                    .setStyle(safeControls.style()).build();
+        }
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
                 .setOnlyAlertOnce(true)
@@ -429,6 +469,8 @@ public class AzanPlaybackService extends Service {
     }
 
     private void releasePlaybackResources() {
+        SafePlaybackControls old=safeControls;safeControls=null;
+        if(old!=null)old.close();
         releasePrayerFocus();
         try {
             if (failSafeHandler != null && failSafeRunnable != null) {
@@ -472,6 +514,7 @@ public class AzanPlaybackService extends Service {
     private void stopSelfSafely() {
         queuedIqama = null;
         activePrayerKey = null;
+        activePrayerName = null;
         scheduledAtMillis = 0L;
         releasePlaybackResources();
         try {

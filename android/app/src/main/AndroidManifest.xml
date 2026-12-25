@@ -56,13 +56,6 @@
         <receiver android:name=".PrayerExtrasReceiver" android:exported="false"/>
         <receiver android:name=".PeriodicReminderReceiver" android:exported="false"/>
         <service android:name=".PeriodicReminderService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
-        <service android:name=".OptionalVolumeStopService"
-            android:label="@string/external_volume_stop_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/optional_volume_stop"/>
-        </service>
         <receiver android:name=".PrayerWidgetProvider" android:exported="false" android:label="إسلاميات — الصلاة القادمة">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/prayer_widget_info"/>
@@ -85,7 +78,6 @@
          سبب شائع جدًا وراء توقف تنبيهات الأذان في الخلفية على أجهزة كتير (شاومي/أوبو/هواوي وغيرها) حتى
          لو الجدولة نفسها مضبوطة صح بالكامل في الكود. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- إضافة (دفعة ٦٣): مطلوبة لتشغيل الخدمة الأمامية اللي بتشغّل الأذان الكامل (Android 9+ بشكل عام،
          وإلزامية بنوع "mediaPlayback" تحديدًا من Android 14/API 34 فصاعدًا). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

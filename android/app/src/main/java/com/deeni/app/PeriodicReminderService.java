@@ -23,6 +23,8 @@ public class PeriodicReminderService extends Service {
     }
     private static volatile PeriodicReminderService running;
     private MediaPlayer player;
+    private SafePlaybackControls safeControls;
+    private long activeToken;
     private AudioManager audio;
     private AudioFocusRequest focus;
     private final Handler handler=new Handler(Looper.getMainLooper());
@@ -36,16 +38,22 @@ public class PeriodicReminderService extends Service {
         else {try{c.stopService(new Intent(c,PeriodicReminderService.class));}catch(Exception ignored){}}
     }
     @Override public int onStartCommand(Intent i,int flags,int id){
-        if(i==null||STOP.equals(i.getAction())){finish();return START_NOT_STICKY;}
+        if(i==null){finish();return START_NOT_STICKY;}
+        if(STOP.equals(i.getAction())){
+            if(running!=this||i.getLongExtra("token",-1L)==activeToken)finish();
+            return START_NOT_STICKY;
+        }
         boolean pre=PRE.equals(i.getAction());
         long generation=i.getLongExtra("generation",-1);
         if(!pre&&!PeriodicReminderScheduler.ACTION.equals(i.getAction())){finish();return START_NOT_STICKY;}
         if(!pre&&running==this&&prePrayer>=0&&player!=null)return START_NOT_STICKY;
+        release();
         prePrayer=pre?i.getIntExtra("prayer",-1):-1;
+        activeToken=SystemClock.elapsedRealtimeNanos();
         // Post immediately to satisfy the foreground-service start contract, even if prayer won the race.
         try{startForeground(NOTIFICATION,notification());}catch(Exception e){finish();return START_NOT_STICKY;}
         if((!pre&&!PeriodicReminderScheduler.canPlay(this,generation))||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
-        release();running=this;
+        running=this;
         try{
             AudioAttributes attr=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             audio=(AudioManager)getSystemService(AUDIO_SERVICE);
@@ -69,10 +77,21 @@ public class PeriodicReminderService extends Service {
             player.setOnErrorListener((p,w,e)->{finish();return true;});
             if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
             player.start();
+            safeControls=new SafePlaybackControls(this,ScreenStopGate.Kind.REMINDER,notificationTitle(),this::finish);
+            safeControls.start();
+            updateNotification();
             if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
             handler.postDelayed(this::finish,30000L);
         }catch(Exception e){finish();}
         return START_NOT_STICKY;
+    }
+    private String notificationTitle(){return prePrayer>=0?PrayerLocale.texts(this)[0]:PrayerLocale.playback(this)[5];}
+    private void updateNotification(){
+        try{NotificationManager manager=getSystemService(NotificationManager.class);if(manager!=null)manager.notify(NOTIFICATION,notification());}catch(Exception ignored){}
+    }
+    static void refreshSafeControls(){
+        PeriodicReminderService service=running;if(service==null||service.safeControls==null)return;
+        service.safeControls.refreshPreferences();service.updateNotification();
     }
     private Notification notification(){
         NotificationManager nm=getSystemService(NotificationManager.class);
@@ -81,12 +100,23 @@ public class PeriodicReminderService extends Service {
             NotificationChannel ch=new NotificationChannel(CHANNEL,locale[5],NotificationManager.IMPORTANCE_LOW);
             ch.setSound(null,null);ch.enableVibration(false);nm.createNotificationChannel(ch);
         }
-        PendingIntent stop=PendingIntent.getService(this,9862,new Intent(this,PeriodicReminderService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Intent stopIntent=new Intent(this,PeriodicReminderService.class).setAction(STOP)
+                .setData(android.net.Uri.parse("deeni://stop-reminder/"+activeToken)).putExtra("token",activeToken);
+        PendingIntent stop=PendingIntent.getService(this,9862,stopIntent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        if(safeControls!=null&&safeControls.hasMedia()){
+            Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
+            return builder.setSmallIcon(getApplicationInfo().icon).setContentTitle(notificationTitle())
+                .setContentText(locale[6]).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
+                .setOnlyAlertOnce(true).setContentIntent(stop).setPriority(Notification.PRIORITY_LOW)
+                .addAction(android.R.drawable.ic_media_pause,locale[3],stop)
+                .setStyle(safeControls.style()).build();
+        }
         return new NotificationCompat.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon).setContentTitle(prePrayer>=0?PrayerLocale.texts(this)[0]:locale[5])
                 .setContentText(locale[6]).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setOngoing(true).setSilent(true)
                 .setContentIntent(stop).addAction(0,locale[3],stop).build();
     }
     private void release(){
+        SafePlaybackControls old=safeControls;safeControls=null;if(old!=null)old.close();
         handler.removeCallbacksAndMessages(null);
         if(player!=null){try{player.stop();}catch(Exception ignored){}try{player.release();}catch(Exception ignored){}player=null;}
         if(audio!=null){try{if(Build.VERSION.SDK_INT>=26&&focus!=null)audio.abandonAudioFocusRequest(focus);else audio.abandonAudioFocus(focusListener);}catch(Exception ignored){}}
