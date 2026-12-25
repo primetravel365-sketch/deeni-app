@@ -9,9 +9,10 @@ import java.text.SimpleDateFormat;
 
 public class PrayerWidgetProvider extends AppWidgetProvider {
  private static final String REFRESH="com.deeni.app.WIDGET_REFRESH";
+ static final String PIN_CONFIRMED="com.deeni.app.WIDGET_PIN_CONFIRMED";
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){refresh(c);}
  @Override public void onDisabled(Context c){cancelRefresh(c);}
- @Override public void onReceive(Context c,Intent i){super.onReceive(c,i);if(i!=null&&REFRESH.equals(i.getAction()))refresh(c);}
+ @Override public void onReceive(Context c,Intent i){super.onReceive(c,i);if(i!=null&&(REFRESH.equals(i.getAction())||PIN_CONFIRMED.equals(i.getAction())))refresh(c);}
  static void refresh(Context c){
    AppWidgetManager manager=AppWidgetManager.getInstance(c);int[] ids=manager.getAppWidgetIds(new ComponentName(c,PrayerWidgetProvider.class));if(ids.length==0){cancelRefresh(c);return;}
    long now=System.currentTimeMillis(),next=0;int prayer=-1;

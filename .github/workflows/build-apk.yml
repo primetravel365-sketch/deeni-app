@@ -2,7 +2,7 @@ name: بناء تطبيق أندرويد (APK)
 
 on:
   push:
-    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop' ]
+    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop', 'review/islamiyat-v7-2-compact-navigation' ]
   workflow_dispatch: {}
 
 jobs:
@@ -79,19 +79,19 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
           test -x "$AAPT2"
-          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v71-apk-manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v71-apk-manifest.txt; then
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v72-apk-manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v72-apk-manifest.txt; then
             echo "Unexpected sensitive permission or service"; exit 1
           fi
           for key in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WAKE_LOCK AzanPlaybackService PeriodicReminderService BootReceiver; do
-            grep -q "$key" build-reports/v71-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
+            grep -q "$key" build-reports/v72-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
           done
 
       - name: Upload APK manifest audit
         uses: actions/upload-artifact@v4
         with:
-          name: islamiyat-v71-apk-manifest
-          path: build-reports/v71-apk-manifest.txt
+          name: islamiyat-v72-apk-manifest
+          path: build-reports/v72-apk-manifest.txt
           if-no-files-found: error
 
       - name: Upload APK artifact

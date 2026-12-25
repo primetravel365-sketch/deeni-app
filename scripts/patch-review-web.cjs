@@ -22,64 +22,73 @@ const v7Sha = 'c77bcdba4fc502c7251537c1b52b8695be3c4c9b9c8b3007de49a5edd473afc9'
 const v7PatchSha = '336e8bce05ebdcb09702a2e2f484fb30383ecde449bb8d80d0a8925cd033416f';
 const v71Sha = 'd7e19eb00d68299f3b8d9b3c8916a279785a01ba55c139aeb87da32328a2b8c4';
 const v71PatchSha = '978cb7dd8d45f37e8f5a7148786ea961977c8a23e6a5ee507a7a20a9b8b18d41';
+const v72Sha = '388feb20d2fa75a4e8fb65ee864e7fdb4474878628905c5e2d21c206a2697f95';
+const v72PatchSha = '6283c424886d43d195090acbe67182e9b6121335c9cba6f1598430abd292b5db';
 const initial = hash(fs.readFileSync(file));
-if (initial !== manifest.approved_sha256 && initial !== v3Sha && initial !== v4Sha && initial !== v5Sha && initial !== v6Sha && initial !== v7Sha && initial !== v71Sha) {
+if (initial !== manifest.approved_sha256 && initial !== v3Sha && initial !== v4Sha && initial !== v5Sha && initial !== v6Sha && initial !== v7Sha && initial !== v71Sha && initial !== v72Sha) {
   if (initial !== manifest.base_sha256) throw new Error('Unexpected original HTML; refusing to overwrite');
   const patch = Buffer.concat(manifest.parts.map(name => fs.readFileSync(path.join(dir, name))));
   if (hash(patch) !== manifest.patch_sha256) throw new Error('Review patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v3Sha && hash(fs.readFileSync(file)) !== v4Sha && hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v3Sha && hash(fs.readFileSync(file)) !== v4Sha && hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== manifest.approved_sha256) throw new Error('Reconstructed v2 HTML differs');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-23dec-v3.patch'));
   if (hash(patch) !== v3PatchSha) throw new Error('Review v3 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v4Sha && hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v4Sha && hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== v3Sha) throw new Error('Reconstructed v3 HTML differs');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-24dec-v4.patch'));
   if (hash(patch) !== v4PatchSha) throw new Error('Review v4 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v5Sha && hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== v4Sha) throw new Error('Reconstructed v4 HTML differs');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-24dec-v5.patch'));
   if (hash(patch) !== v5PatchSha) throw new Error('Review v5 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v6Sha && hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== v5Sha) throw new Error('Reconstructed v5 HTML differs');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-24dec-v6.patch'));
   if (hash(patch) !== v6PatchSha) throw new Error('Review v6 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v7Sha && hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== v6Sha) throw new Error('Reconstructed HTML differs from v6 file');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-25dec-v7.patch'));
   if (hash(patch) !== v7PatchSha) throw new Error('Review v7 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v71Sha) {
+if (hash(fs.readFileSync(file)) !== v71Sha && hash(fs.readFileSync(file)) !== v72Sha) {
   if (hash(fs.readFileSync(file)) !== v7Sha) throw new Error('Reconstructed HTML differs from v7 file');
   const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-25dec-v71.patch'));
   if (hash(patch) !== v71PatchSha) throw new Error('Review v7.1 patch checksum mismatch');
   execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
   execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
 }
-if (hash(fs.readFileSync(file)) !== v71Sha) throw new Error('Reconstructed HTML differs from v7.1 file');
-console.log('Exact review HTML v7.1 confirmed:', v71Sha);
+if (hash(fs.readFileSync(file)) !== v72Sha) {
+  if (hash(fs.readFileSync(file)) !== v71Sha) throw new Error('Reconstructed HTML differs from v7.1 file');
+  const patch = fs.readFileSync(path.join(__dirname, 'islamiyat-review-25dec-v72.patch'));
+  if (hash(patch) !== v72PatchSha) throw new Error('Review v7.2 patch checksum mismatch');
+  execFileSync('git', ['apply', '--check', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
+  execFileSync('git', ['apply', '-'], { cwd: root, input: patch, stdio: ['pipe', 'inherit', 'inherit'] });
+}
+if (hash(fs.readFileSync(file)) !== v72Sha) throw new Error('Reconstructed HTML differs from v7.2 file');
+console.log('Exact review HTML v7.2 confirmed:', v72Sha);
 // Package the existing Qatami recording, byte-for-byte, so migrated alarms are offline.
 const qatami = fs.readFileSync(file,'utf8').match(/"sheikh_nasser_qatami":"data:audio\/[^;]+;base64,([^"]+)"/);
 if (!qatami) throw new Error('Missing embedded Qatami recording');
 const qatamiBytes = Buffer.from(qatami[1],'base64');
 if(qatamiBytes.length<10000)throw new Error('Invalid Qatami recording');
 fs.writeFileSync(path.join(root,'android/app/src/main/res/raw/sheikh_nasser_qatami.mp3'),qatamiBytes);
-for (const name of ['test-review-v2-prayers.cjs', 'test-review-v2-benefits.cjs', 'test-review-v3-iqama-stop.cjs', 'test-review-v4-location-audio.cjs', 'test-review-v5-language.cjs','test-review-v6.cjs','test-review-v6-periodic.cjs','test-review-v71-safe-audio.cjs']) {
+for (const name of ['test-review-v2-prayers.cjs', 'test-review-v2-benefits.cjs', 'test-review-v3-iqama-stop.cjs', 'test-review-v4-location-audio.cjs', 'test-review-v5-language.cjs','test-review-v6.cjs','test-review-v6-periodic.cjs','test-review-v71-safe-audio.cjs','test-review-v72-compact.cjs']) {
   execFileSync(process.execPath, [path.join(__dirname, name)], { cwd: root, stdio: 'inherit' });
 }

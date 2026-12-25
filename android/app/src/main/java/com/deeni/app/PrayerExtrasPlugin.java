@@ -1,6 +1,7 @@
 package com.deeni.app;
 
 import android.content.*;
+import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.os.Build;
 import com.getcapacitor.*;
@@ -38,16 +39,47 @@ public class PrayerExtrasPlugin extends Plugin {
       PrayerExtras.prefs(getContext()).edit().putString("language",language).apply();
       PrayerWidgetProvider.refresh(getContext());call.resolve();
     }
-    @PluginMethod public void pinWidget(PluginCall call){
+    private JSObject widgetStatus(Context c, AppWidgetManager manager, ComponentName component){
+      int count=manager.getAppWidgetIds(component).length;
+      JSObject result=new JSObject();
+      result.put("alreadyAdded",count>0);
+      result.put("count",count);
+      result.put("supported",Build.VERSION.SDK_INT>=26&&manager.isRequestPinAppWidgetSupported());
+      return result;
+    }
+    @PluginMethod public void getWidgetStatus(PluginCall call){
       try{
-        Context c=getContext();AppWidgetManager manager=AppWidgetManager.getInstance(c);
-        ComponentName component=new ComponentName(c,PrayerWidgetProvider.class);
-        JSObject result=new JSObject();
-        boolean added=manager.getAppWidgetIds(component).length>0;
-        if(added){PrayerWidgetProvider.refresh(c);result.put("alreadyAdded",true);result.put("requested",false);}
-        else {boolean requested=Build.VERSION.SDK_INT>=26&&manager.isRequestPinAppWidgetSupported()&&manager.requestPinAppWidget(component,null,null);result.put("alreadyAdded",false);result.put("requested",requested);}
-        call.resolve(result);
-      }catch(Exception e){call.reject("widget pin unavailable",e);}
+        Context c=getContext();
+        AppWidgetManager manager=AppWidgetManager.getInstance(c);
+        call.resolve(widgetStatus(c,manager,new ComponentName(c,PrayerWidgetProvider.class)));
+      }catch(Exception e){call.reject("widget status unavailable",e);}
+    }
+    @PluginMethod public void pinWidget(PluginCall call){
+      // Launcher pin requests require a foreground activity. Pinning itself is never assumed successful.
+      getActivity().runOnUiThread(()->{
+        try{
+          Context c=getContext();AppWidgetManager manager=AppWidgetManager.getInstance(c);
+          ComponentName component=new ComponentName(c,PrayerWidgetProvider.class);
+          JSObject result=widgetStatus(c,manager,component);
+          if(manager.getAppWidgetIds(component).length>0){
+            PrayerWidgetProvider.refresh(c);result.put("requested",false);
+          }else if(Build.VERSION.SDK_INT>=26&&manager.isRequestPinAppWidgetSupported()){
+            Intent confirmed=new Intent(c,PrayerWidgetProvider.class).setAction(PrayerWidgetProvider.PIN_CONFIRMED);
+            PendingIntent callback=PendingIntent.getBroadcast(c,9751,confirmed,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            result.put("requested",manager.requestPinAppWidget(component,null,callback));
+          }else result.put("requested",false);
+          call.resolve(result);
+        }catch(Exception e){call.reject("widget pin unavailable",e);}
+      });
+    }
+    @PluginMethod public void openWidgetHome(PluginCall call){
+      getActivity().runOnUiThread(()->{
+        try{
+          Intent home=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          getActivity().startActivity(home);
+          call.resolve();
+        }catch(Exception e){call.reject("home screen unavailable",e);}
+      });
     }
     @PluginMethod public void setPeriodic(PluginCall call){
       Integer n=call.getInt("minutes",0);if(n==null||!PeriodicReminderScheduler.allowed(n)){call.reject("invalid interval");return;}
