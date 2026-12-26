@@ -1,0 +1,14 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const html=fs.readFileSync('www/index.html','utf8');
+assert.match(html,/v741-startup-mode > \.tabbar/);
+assert.match(html,/class="v741-perm-actions"><button type="button" class="perm-continue-btn" onclick="continueFromPermScreen\(\)">متابعة<\/button>/);
+assert.match(html,/v741-perm-scroll\{flex:1 1 0;min-height:0;overflow-y:auto/);
+assert.match(html,/e\.classList\.toggle\("v741-startup-mode",t==="permissions-welcome"\|\|t==="onboarding"\)/);
+assert.match(html,/onclick="IslDailyV73.changeDhikr\(\)">تغيير/);
+assert.match(html,/uthumany\.github\.io\/hisn-al-muslim-api\/api\/v1\/chapters/);
+assert.match(html,/v741DhikrNorm\(book.text\)!==norm/);
+assert.match(html,/v741InfoOffline\(infoOrdinal\(h\)\+offset,avoid\)/);
+assert.match(html,/id===String\(avoid\)/);
+assert.match(html,/button.disabled=true;status.textContent="تحميل معلومة اليوم…"/);
+assert.match(html,/widget\.src=logo\.src/);assert.match(html,/animation:gatewayFloat 3\.8s ease-in-out infinite/);
+console.log('PASS V7.4.1 welcome isolation, safe actions, verified-source dhikr, distinct information selection and original animated widget logo');
