@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-// Provisional version code. Set -PislVersionCode after verifying Play Console.
-def islVersionCode = providers.gradleProperty('islVersionCode').orElse('2').get()
+// Google Play Console: verified highest uploaded version code 10; next candidate 11.
+def islVersionCode = providers.gradleProperty('islVersionCode').orElse('11').get()
 if (!(islVersionCode ==~ /[1-9][0-9]*/) || islVersionCode.toBigInteger() > 2100000000) {
     throw new GradleException("Invalid Play version code")
 }
@@ -10,7 +10,7 @@ android {
     namespace "com.deeni.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.deeni.app"
+        applicationId "com.deeni.islamiyat"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode islVersionCode.toInteger()
