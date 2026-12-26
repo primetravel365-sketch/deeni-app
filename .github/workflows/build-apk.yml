@@ -2,13 +2,13 @@ name: بناء تطبيق أندرويد (APK)
 
 on:
   push:
-    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop', 'review/islamiyat-v7-2-compact-navigation', 'review/islamiyat-v7-3-daily-content', 'review/islamiyat-v7-4-widget', 'release/islamiyat-v7-4-api36', 'review/islamiyat-v7-4-1-welcome-daily', 'release/islamiyat-v7-4-1-api36' ]
+    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop', 'review/islamiyat-v7-2-compact-navigation', 'review/islamiyat-v7-3-daily-content', 'review/islamiyat-v7-4-widget', 'release/islamiyat-v7-4-api36', 'review/islamiyat-v7-4-1-welcome-daily', 'release/islamiyat-v7-4-1-google-play' ]
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Play version code (2 is provisional; verify before upload)'
+        description: 'Play version code (11 is next after verified 10)'
         required: false
-        default: '2'
+        default: '11'
         type: string
 
 jobs:
@@ -69,7 +69,7 @@ jobs:
           packages: ''
 
       - name: Install API 36 for release candidate
-        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-api36'
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-google-play'
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
 
       - name: Grant execute permission for gradlew
@@ -89,6 +89,8 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
           test -x "$AAPT2"
+          "$AAPT2" dump badging "$APK" > build-reports/v741-apk-badging.txt
+          grep -q "package: name='com.deeni.islamiyat' versionCode='11'" build-reports/v741-apk-badging.txt
           "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v741-apk-manifest.txt
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v741-apk-manifest.txt; then
             echo "Unexpected sensitive permission or service"; exit 1
@@ -107,21 +109,21 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deeni-app-debug-apk
+          name: deeni-app-google-play-v11-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - name: Build unsigned release AAB (API 36)
-        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-api36'
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-google-play'
         env:
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '11' }}
         working-directory: android
         run: ./gradlew bundleRelease --no-daemon "-PislVersionCode=$APP_VERSION_CODE"
 
       - name: Validate Android App Bundle
-        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-api36'
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-google-play'
         env:
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '11' }}
         run: |
           AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
@@ -130,7 +132,7 @@ jobs:
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
           java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$AAB"
           java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > build-reports/v741-aab-manifest.xml
-          grep -q 'package="com.deeni.app"' build-reports/v741-aab-manifest.xml
+          grep -q 'package="com.deeni.islamiyat"' build-reports/v741-aab-manifest.xml
           grep -q 'android:targetSdkVersion="36"' build-reports/v741-aab-manifest.xml
           grep -q "android:versionCode=\"$APP_VERSION_CODE\"" build-reports/v741-aab-manifest.xml
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v741-aab-manifest.xml; then
@@ -144,15 +146,15 @@ jobs:
           fi
 
       - name: Upload unsigned API 36 AAB candidate
-        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-api36'
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-google-play'
         uses: actions/upload-artifact@v4
         with:
-          name: deeni-app-v741-unsigned-aab-api36
+          name: deeni-app-v741-google-play-v11-unsigned-aab-api36
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
       - name: Upload AAB manifest audit
-        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-api36'
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-1-google-play'
         uses: actions/upload-artifact@v4
         with:
           name: islamiyat-v741-aab-manifest
