@@ -2,8 +2,14 @@ name: بناء تطبيق أندرويد (APK)
 
 on:
   push:
-    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop', 'review/islamiyat-v7-2-compact-navigation', 'review/islamiyat-v7-3-daily-content' ]
-  workflow_dispatch: {}
+    branches: [ main, master, 'review/islamiyat-github-integration-20261121', 'review/islamiyat-combined-nov2026', 'review/islamiyat-v6-external-stop', 'review/islamiyat-v7-complete-localization', 'review/islamiyat-v7-1-safe-audio-stop', 'review/islamiyat-v7-2-compact-navigation', 'review/islamiyat-v7-3-daily-content', 'review/islamiyat-v7-4-widget', 'release/islamiyat-v7-4-api36' ]
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Play version code (2 is provisional; verify before upload)'
+        required: false
+        default: '2'
+        type: string
 
 jobs:
   build:
@@ -62,6 +68,10 @@ jobs:
         with:
           packages: ''
 
+      - name: Install API 36 for release candidate
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-api36'
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
 
@@ -79,19 +89,19 @@ jobs:
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
           test -x "$AAPT2"
-          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v73-apk-manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v73-apk-manifest.txt; then
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v74-apk-manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v74-apk-manifest.txt; then
             echo "Unexpected sensitive permission or service"; exit 1
           fi
           for key in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WAKE_LOCK AzanPlaybackService PeriodicReminderService BootReceiver; do
-            grep -q "$key" build-reports/v73-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
+            grep -q "$key" build-reports/v74-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
           done
 
       - name: Upload APK manifest audit
         uses: actions/upload-artifact@v4
         with:
-          name: islamiyat-v73-apk-manifest
-          path: build-reports/v73-apk-manifest.txt
+          name: islamiyat-v74-apk-manifest
+          path: build-reports/v74-apk-manifest.txt
           if-no-files-found: error
 
       - name: Upload APK artifact
@@ -99,4 +109,52 @@ jobs:
         with:
           name: deeni-app-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Build unsigned release AAB (API 36)
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-api36'
+        env:
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2' }}
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon "-PislVersionCode=$APP_VERSION_CODE"
+
+      - name: Validate Android App Bundle
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-api36'
+        env:
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2' }}
+        run: |
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          unzip -tqq "$AAB"
+          test "$(unzip -p "$AAB" base/assets/public/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum www/index.html | cut -d' ' -f1)"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$AAB"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > build-reports/v74-aab-manifest.xml
+          grep -q 'package="com.deeni.app"' build-reports/v74-aab-manifest.xml
+          grep -q 'android:targetSdkVersion="36"' build-reports/v74-aab-manifest.xml
+          grep -q "android:versionCode=\"$APP_VERSION_CODE\"" build-reports/v74-aab-manifest.xml
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v74-aab-manifest.xml; then
+            exit 1
+          fi
+          for key in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WAKE_LOCK AzanPlaybackService PeriodicReminderService BootReceiver; do
+            grep -q "$key" build-reports/v74-aab-manifest.xml
+          done
+          if unzip -Z1 "$AAB" | grep -E '^META-INF/.*\.(RSA|DSA|EC|SF)$'; then
+            echo "Candidate should be unsigned"; exit 1
+          fi
+
+      - name: Upload unsigned API 36 AAB candidate
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-api36'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deeni-app-v74-unsigned-aab-api36
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Upload AAB manifest audit
+        if: github.ref == 'refs/heads/release/islamiyat-v7-4-api36'
+        uses: actions/upload-artifact@v4
+        with:
+          name: islamiyat-v74-aab-manifest
+          path: build-reports/v74-aab-manifest.xml
           if-no-files-found: error
