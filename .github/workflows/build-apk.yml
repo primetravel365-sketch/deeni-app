@@ -81,7 +81,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon -PislVersionCode=12
 
       - name: Verify APK manifest security and background prayer permissions
         run: |
@@ -90,9 +90,20 @@ jobs:
           AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
           test -x "$AAPT2"
           "$AAPT2" dump badging "$APK" > build-reports/v741-apk-badging.txt
-          grep -q "package: name='com.deeni.islamiyat' versionCode='12'" build-reports/v741-apk-badging.txt
-          grep -q "^sdkVersion:'24'" build-reports/v741-apk-badging.txt
-          grep -q "^targetSdkVersion:'36'" build-reports/v741-apk-badging.txt
+          echo "APK badging:"
+          head -n 12 build-reports/v741-apk-badging.txt
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n1)"
+          test -x "$APKANALYZER"
+          "$APKANALYZER" manifest print "$APK" > build-reports/v741-apk-manifest.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          manifest = ET.parse('build-reports/v741-apk-manifest.xml').getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          sdk = manifest.find('uses-sdk')
+          actual = (manifest.attrib.get('package'), manifest.attrib.get(ns+'versionCode'), sdk.attrib.get(ns+'minSdkVersion'), sdk.attrib.get(ns+'targetSdkVersion'))
+          print('APK manifest: package, versionCode, minSdk, targetSdk:', actual)
+          assert actual == ('com.deeni.islamiyat', '12', '24', '36'), actual
+          PY
           "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v741-apk-manifest.txt
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v741-apk-manifest.txt; then
             echo "Unexpected sensitive permission or service"; exit 1
@@ -134,10 +145,16 @@ jobs:
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
           java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$AAB"
           java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > build-reports/v741-aab-manifest.xml
-          grep -q 'package="com.deeni.islamiyat"' build-reports/v741-aab-manifest.xml
-          grep -q 'android:minSdkVersion="24"' build-reports/v741-aab-manifest.xml
-          grep -q 'android:targetSdkVersion="36"' build-reports/v741-aab-manifest.xml
-          grep -q "android:versionCode=\"$APP_VERSION_CODE\"" build-reports/v741-aab-manifest.xml
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          manifest = ET.parse('build-reports/v741-aab-manifest.xml').getroot()
+          ns = '{http://schemas.android.com/apk/res/android}'
+          sdk = manifest.find('uses-sdk')
+          actual = (manifest.attrib.get('package'), manifest.attrib.get(ns+'versionCode'), sdk.attrib.get(ns+'minSdkVersion'), sdk.attrib.get(ns+'targetSdkVersion'))
+          print('AAB manifest: package, versionCode, minSdk, targetSdk:', actual)
+          assert actual == ('com.deeni.islamiyat', os.environ['APP_VERSION_CODE'], '24', '36'), actual
+          PY
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE' build-reports/v741-aab-manifest.xml; then
             exit 1
           fi
