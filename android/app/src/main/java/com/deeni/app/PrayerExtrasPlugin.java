@@ -86,7 +86,7 @@ public class PrayerExtrasPlugin extends Plugin {
       getActivity().runOnUiThread(()->{
         try{
           boolean ok=PeriodicReminderScheduler.configure(getContext(),n);
-          JSObject result=new JSObject();result.put("ok",ok);result.put("minutes",PeriodicReminderScheduler.minutes(getContext()));call.resolve(result);
+          JSObject result=new JSObject();result.put("ok",ok);result.put("minutes",PeriodicReminderScheduler.minutes(getContext()));result.put("exact",AlarmAccess.allowed(getContext()));call.resolve(result);
         }catch(Exception e){call.reject("periodic configuration failed",e);}
       });
     }

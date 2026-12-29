@@ -33,5 +33,18 @@ final class PrayerLocale {
   case "ps": return new String[]{"اذان","اقامت","د لمانځه خبرتیا غږېږي — ودرول کېکاږئ","ودرول","اقامت ودروئ","دوره‌يي خبرتیاوې","ودرول","د لمانځه خبرتیا","د بشپړ اذان غږول"};
   case "prs": return new String[]{"اذان","اقامه","اعلان نماز در حال پخش — توقف را بزنید","توقف","توقف اقامه","یادآوری‌های دوره‌ای","توقف","اعلان نماز","پخش اذان کامل"};
  }}
+ static String exactAlarmNotice(Context c){switch(language(c)){
+  case "en": return "Approximate notification. Allow exact alarms in app settings for timely audio.";
+  case "ur": return "تقریبی اطلاع۔ بروقت آواز کے لیے ایپ کی ترتیبات میں درست وقت کے الارم کی اجازت دیں۔";
+  case "fa": case "prs": return "اعلان تقریبی؛ برای پخش به‌موقع صدا، اجازهٔ هشدارهای دقیق را در تنظیمات برنامه فعال کنید.";
+  case "ku": return "ئاگادارکردنەوەی نزیکەیی. بۆ دەنگی لەکاتی خۆیدا مۆڵەتی ئاگادارکردنەوەی ورد لە ڕێکخستنەکان بدە.";
+  case "ru": return "Приблизительное уведомление. Разрешите точные будильники в настройках приложения.";
+  case "id": return "Notifikasi perkiraan. Izinkan alarm tepat waktu di pengaturan aplikasi.";
+  case "ms": return "Pemberitahuan anggaran. Benarkan penggera tepat dalam tetapan aplikasi.";
+  case "hi": return "अनुमानित सूचना। समय पर ध्वनि के लिए ऐप सेटिंग में सटीक अलार्म की अनुमति दें।";
+  case "tr": return "Yaklaşık bildirim. Zamanında ses için uygulama ayarlarında kesin alarmlara izin verin.";
+  case "ps": return "اټکلي خبرتیا. پر وخت غږ لپاره د اپ په امستنو کې دقیقو خبرتیاوو ته اجازه ورکړئ.";
+  default: return "إشعار تقريبي. اسمح بالمنبهات الدقيقة من إعدادات التطبيق لتشغيل الصوت في موعده.";
+ }}
  static String prayerName(Context c,String key,String fallback){if(key!=null&&key.startsWith("iqama_"))key=key.substring(6);int i=PrayerExtras.index(key);return i>=0?name(c,i):fallback;}
 }

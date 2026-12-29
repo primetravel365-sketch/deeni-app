@@ -35,7 +35,10 @@ public class AzanAlarmReceiver extends BroadcastReceiver {
         if (alarmKey == null || alarmKey.isEmpty() || alarmKey.startsWith("reminder_")) return;
         long now = System.currentTimeMillis();
         long scheduled = intent.getLongExtra("scheduledAtMillis", 0L);
-        long maxDelay = AzanScheduler.announcementLeadMillis(alarmKey) > 0 ? 120000L : 30000L;
+        if(!AzanScheduler.isCurrentAlarm(context,alarmKey,scheduled))return;
+        boolean exact=AzanScheduler.armedExactly(context,alarmKey)&&AlarmAccess.allowed(context);
+        long maxDelay=exact?(AzanScheduler.announcementLeadMillis(alarmKey)>0?120000L:30000L):
+                (alarmKey.startsWith("iqama_")?5*60000L:30*60000L);
         if (scheduled > 0L && now >= scheduled && now - scheduled <= maxDelay) {
             SharedPreferences guard = context.getSharedPreferences("deeni_azan_receiver_guard_v1", Context.MODE_PRIVATE);
             long last = guard.getLong(alarmKey, 0L);
@@ -46,7 +49,13 @@ public class AzanAlarmReceiver extends BroadcastReceiver {
             if (last == scheduled || guard.getInt(alarmKey + "_day", 0) == dayKey) return;
 
             try {
-                startPrayerAudio(context, intent);
+                if(exact)startPrayerAudio(context,intent);
+                else {
+                    boolean iqama=alarmKey.startsWith("iqama_");
+                    int index=PrayerExtras.index(iqama?alarmKey.substring(6):alarmKey);
+                    if(index>=0)ApproximateAlarmNotice.show(context,(iqama?19101:19001)+index,
+                            PrayerLocale.playback(context)[iqama?1:0]+" — "+PrayerLocale.prayerName(context,alarmKey,alarmKey));
+                }
                 guard.edit().putLong(alarmKey, scheduled).putInt(alarmKey + "_day", dayKey).commit();
             } catch (Exception error) {
                 Log.w("AzanAlarmReceiver", "Could not start prayer playback for " + alarmKey, error);

@@ -34,6 +34,10 @@ public class MainActivity extends BridgeActivity {
         if(decision==VolumeStopGate.STOP_AND_CONSUME)stopOwnAudio(this);
         return decision!=VolumeStopGate.PASS||super.dispatchKeyEvent(event);
     }
+    @Override public void onResume(){
+        super.onResume();
+        AlarmAccess.reconcile(this,false);
+    }
     @Override public void onDestroy(){
         gate.clear();
         if(current.get()==this){current.clear();PrayerExtrasPlugin.webAudioActive=false;}

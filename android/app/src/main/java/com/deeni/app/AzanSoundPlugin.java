@@ -144,10 +144,7 @@ public class AzanSoundPlugin extends Plugin {
                 AzanScheduler.setFajrIqamaMinutes(getContext(),
                         iqamaMinutes == null ? 0 : iqamaMinutes);
             }
-            if (!AzanScheduler.canScheduleExactly(getContext())) {
-                call.reject("EXACT_ALARM_PERMISSION");
-                return;
-            }
+            // Preserve the configured prayer even when exact access is denied.
             if (key.startsWith("iqama_")) {
                 Integer offset = call.getInt("iqamaMinutes", 0);
                 if (offset == null || offset < 1 || offset > 180) {
@@ -158,7 +155,10 @@ public class AzanSoundPlugin extends Plugin {
             }
             AzanScheduler.schedule(getContext(), key, name, hour, minute, second == null ? 0 : second, soundType, source,
                     Boolean.TRUE.equals(call.getBoolean("verifiedTime", false)));
-            call.resolve();
+            if(!AzanScheduler.hasArmedAlarm(getContext(),key)){call.reject("Could not arm prayer alarm");return;}
+            JSObject result=new JSObject();
+            result.put("exact",AzanScheduler.armedExactly(getContext(),key));
+            call.resolve(result);
         } catch (Exception e) {
             call.reject("failed to schedule full azan: " + e.getMessage());
         }

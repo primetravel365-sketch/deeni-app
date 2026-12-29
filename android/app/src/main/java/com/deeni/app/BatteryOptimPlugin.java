@@ -100,9 +100,8 @@ public class BatteryOptimPlugin extends Plugin {
         try {
             Intent settings = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
             settings.setData(Uri.parse("package:" + getContext().getPackageName()));
-            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(settings);
-            call.resolve();
+            if(AlarmAccess.allowed(getContext())){call.resolve();return;}
+            startActivityForResult(call,settings,"permissionSettingClosed");
         } catch (Exception e) {
             try {
                 Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
@@ -132,6 +131,7 @@ public class BatteryOptimPlugin extends Plugin {
 
     @ActivityCallback
     private void permissionSettingClosed(PluginCall call, ActivityResult ignored) {
+        AlarmAccess.reconcile(getContext(),false);
         if (call != null) call.resolve();
     }
 

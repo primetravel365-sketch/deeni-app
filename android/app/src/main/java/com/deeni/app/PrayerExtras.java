@@ -60,20 +60,22 @@ final class PrayerExtras {
       Intent intent=new Intent(c,PrayerExtrasReceiver.class).setAction(REMIND).putExtra("i",i).putExtra("trigger",trigger);
       return PendingIntent.getBroadcast(c,9600+i,intent,flags|PendingIntent.FLAG_IMMUTABLE);
     }
-    static void cancel(Context c,int i){AlarmManager am=c.getSystemService(AlarmManager.class);PendingIntent pi=alarm(c,i,0,PendingIntent.FLAG_NO_CREATE);if(am!=null&&pi!=null){am.cancel(pi);pi.cancel();}prefs(c).edit().remove("armed_"+i).apply();}
+    static void cancel(Context c,int i){AlarmManager am=c.getSystemService(AlarmManager.class);PendingIntent pi=alarm(c,i,0,PendingIntent.FLAG_NO_CREATE);if(am!=null&&pi!=null){am.cancel(pi);pi.cancel();}prefs(c).edit().remove("armed_"+i).remove("exact_"+i).apply();NotificationManager nm=c.getSystemService(NotificationManager.class);if(nm!=null)nm.cancel(19800+i);}
     static boolean arm(Context c,int i){
       if(!enabled(c,i)){cancel(c,i);return true;}
-      if(!exact(c)){cancel(c,i);return false;}
+      // No permission: keep the configured reminder and use an inexact notification.
       long trigger=nextAt(c,i,prefs(c).getInt("minutes_"+i,0),System.currentTimeMillis());if(trigger==0){cancel(c,i);return false;}
       AlarmManager am=c.getSystemService(AlarmManager.class);if(am==null)return false;
-      try{am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,trigger,alarm(c,i,trigger,PendingIntent.FLAG_UPDATE_CURRENT));prefs(c).edit().putLong("armed_"+i,trigger).apply();return true;}catch(Exception e){cancel(c,i);return false;}
+      try{boolean exact=AlarmAccess.arm(c,am,trigger,alarm(c,i,trigger,PendingIntent.FLAG_UPDATE_CURRENT),false);prefs(c).edit().putLong("armed_"+i,trigger).putBoolean("exact_"+i,exact).apply();return true;}catch(Exception e){cancel(c,i);return false;}
     }
     static boolean rearm(Context c){boolean ok=true;for(int i=0;i<5;i++)ok=arm(c,i)&&ok;PrayerWidgetProvider.refresh(c);return ok;}
     static void deliver(Context c,int i,long trigger){
       if(!enabled(c,i)||trigger<=0||prefs(c).getLong("armed_"+i,0)!=trigger)return;
       long now=System.currentTimeMillis();
-      if(now>=trigger&&now-trigger<120000&&now<trigger+prefs(c).getInt("minutes_"+i,0)*60000L){
-        showNotification(c,i);
+      boolean exact=prefs(c).getBoolean("exact_"+i,true)&&AlarmAccess.allowed(c);
+      if(now>=trigger&&now<trigger+prefs(c).getInt("minutes_"+i,0)*60000L){
+        if(exact&&now-trigger<120000L)showNotification(c,i);
+        else if(!exact&&!PeriodicReminderScheduler.prayerHasPriority(c))ApproximateAlarmNotice.show(c,19800+i,PrayerLocale.texts(c)[0]+": "+PrayerLocale.name(c,i));
       }
       arm(c,i);PrayerWidgetProvider.refresh(c);
     }

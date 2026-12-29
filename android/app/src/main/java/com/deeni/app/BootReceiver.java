@@ -12,10 +12,11 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        try {
-            PeriodicReminderScheduler.rearm(context);
-            AzanScheduler.rearmAllFromPersisted(context);
-            PrayerExtras.rearm(context);
-        } catch (Exception ignore) {}
+        if(intent==null)return;
+        if(android.app.AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED.equals(intent.getAction())){
+            if(AlarmAccess.allowed(context))AlarmAccess.reconcile(context,true);
+            return;
+        }
+        AlarmAccess.reconcile(context,true);
     }
 }

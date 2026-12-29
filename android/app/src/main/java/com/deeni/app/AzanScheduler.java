@@ -254,8 +254,7 @@ class AzanScheduler {
     }
 
     static boolean canScheduleExactly(Context context) {
-        AlarmManager manager = context.getSystemService(AlarmManager.class);
-        return manager != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms());
+        return AlarmAccess.allowed(context);
     }
 
     static void setIqamaOffset(Context context, String key, int minutes) {
@@ -292,6 +291,16 @@ class AzanScheduler {
         return false;
     }
 
+    static boolean isCurrentAlarm(Context c,String key,long at){
+        SharedPreferences sp=c.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+        return at>0&&sp.getBoolean(key+"_set",false)&&sp.getLong(key+"_armed_at",0)==at;
+    }
+    static boolean armedExactly(Context c,String key){
+        return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getBoolean(key+"_armed_exact",true);
+    }
+    static boolean hasArmedAlarm(Context c,String key){
+        return c.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getLong(key+"_armed_at",0)>0;
+    }
     static void cancelOne(Context context, String key) {
         Integer requestCode = REQUEST_CODES.get(key);
         if (requestCode == null) throw new IllegalArgumentException("unknown prayer alarm");
@@ -306,7 +315,9 @@ class AzanScheduler {
             pending.cancel();
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().remove(key + "_set").remove(key + "_armed_at").apply();
+                .edit().remove(key + "_set").remove(key + "_armed_at").remove(key+"_armed_exact").apply();
+        android.app.NotificationManager nm=context.getSystemService(android.app.NotificationManager.class);
+        if(nm!=null)nm.cancel(requestCode+10000);
         AzanPlaybackService.stopPrayer(context, key);
     }
 
@@ -388,12 +399,13 @@ class AzanScheduler {
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_IMMUTABLE : 0);
             PendingIntent pi = PendingIntent.getBroadcast(context, reqCode, intent, flags);
 
-            if (canScheduleExactly(context)) {
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMillis, null), pi);
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                        .putLong(key + "_armed_at", triggerAtMillis).apply();
-            }
-        } catch (Exception ignore) {}
+            boolean exact=AlarmAccess.arm(context,am,triggerAtMillis,pi,true);
+            context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit()
+                    .putLong(key+"_armed_at",triggerAtMillis).putBoolean(key+"_armed_exact",exact).apply();
+        } catch (Exception error) {
+            context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).edit().remove(key+"_armed_at").remove(key+"_armed_exact").apply();
+            android.util.Log.w("AzanScheduler","Could not arm "+key,error);
+        }
     }
 
     private static void persist(Context context, String key, String name, int hour, int minute, int second, String soundType, String source) {

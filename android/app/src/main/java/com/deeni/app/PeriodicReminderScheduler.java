@@ -33,7 +33,8 @@ final class PeriodicReminderScheduler {
     static void cancel(Context c){
         cancelIntent(c,pending(c,ACTION,0,0,PendingIntent.FLAG_NO_CREATE));
         cancelIntent(c,pending(c,OLD,0,0,PendingIntent.FLAG_NO_CREATE));
-        PrayerExtras.prefs(c).edit().remove("periodic_next").apply();
+        PrayerExtras.prefs(c).edit().remove("periodic_next").remove("periodic_exact").apply();
+        NotificationManager nm=c.getSystemService(NotificationManager.class);if(nm!=null)nm.cancel(19860);
     }
     /** Delete only the retired periodic range and channels; leave prayer, benefit and other notifications intact. */
     static void cancelLegacy(Context c){
@@ -63,17 +64,17 @@ final class PeriodicReminderScheduler {
             cancel(c);PeriodicReminderService.stopPeriodicOnly();
         }
         if(n==0){if(old!=0)cancelLegacy(c);return true;}
-        if(!permitted(c)||!PrayerExtras.exact(c)){cancel(c);PeriodicReminderService.stopPeriodicOnly();return false;}
+        if(!permitted(c)){cancel(c);PeriodicReminderService.stopPeriodicOnly();return false;}
         long previous=PrayerExtras.prefs(c).getLong("periodic_next",0);
-        if(old==n&&previous>System.currentTimeMillis()&&pending(c,ACTION,0,0,PendingIntent.FLAG_NO_CREATE)!=null)return true;
+        if(old==n&&previous>System.currentTimeMillis()&&PrayerExtras.prefs(c).getBoolean("periodic_exact",true)==AlarmAccess.allowed(c)&&pending(c,ACTION,0,0,PendingIntent.FLAG_NO_CREATE)!=null)return true;
         return arm(c,System.currentTimeMillis()+n*60000L);
     }
     static boolean arm(Context c,long when){
-        if(minutes(c)==0||!permitted(c)||!PrayerExtras.exact(c)){cancel(c);return false;}
+        if(minutes(c)==0||!permitted(c)){cancel(c);return false;}
         AlarmManager am=c.getSystemService(AlarmManager.class);if(am==null)return false;
         try{
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,when,pending(c,ACTION,when,generation(c),PendingIntent.FLAG_UPDATE_CURRENT));
-            PrayerExtras.prefs(c).edit().putLong("periodic_next",when).apply();return true;
+            boolean exact=AlarmAccess.arm(c,am,when,pending(c,ACTION,when,generation(c),PendingIntent.FLAG_UPDATE_CURRENT),false);
+            PrayerExtras.prefs(c).edit().putLong("periodic_next",when).putBoolean("periodic_exact",exact).apply();return true;
         }catch(Exception e){cancel(c);return false;}
     }
     static void rearm(Context c){migrate(c);if(minutes(c)>0)arm(c,System.currentTimeMillis()+minutes(c)*60000L);else cancel(c);}
@@ -83,10 +84,13 @@ final class PeriodicReminderScheduler {
     static void deliver(Context c,long when,long gen){
         long now=System.currentTimeMillis();int n=minutes(c);
         if(n==0||gen!=generation(c)||when<=0||PrayerExtras.prefs(c).getLong("periodic_next",0)!=when)return;
+        boolean exact=PrayerExtras.prefs(c).getBoolean("periodic_exact",true)&&AlarmAccess.allowed(c);
         long next=when+n*60000L;
         if(next<=now)next=now+n*60000L;
         arm(c,next);
-        if(now<when-1000L||now-when>120000L||!canPlay(c,gen))return;
+        if(now<when-1000L||!canPlay(c,gen))return;
+        if(!exact){if(now-when<n*60000L)ApproximateAlarmNotice.show(c,19860,PrayerLocale.playback(c)[5]);return;}
+        if(now-when>120000L)return;
         try{ContextCompat.startForegroundService(c,new Intent(c,PeriodicReminderService.class).setAction(ACTION).putExtra("generation",gen));}catch(Exception ignored){}
     }
 }
