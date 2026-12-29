@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'50f52d64090092cb111904f57abd381a35b7106b6b7b9b3b39756deaeb1d0906','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'840b2dfb415cd912c14a41bd30aabfbc6bfc753a28cd43693d80ccebd5f4bf79','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -56,6 +56,9 @@ assert.match(manifest,/android\.permission\.POST_NOTIFICATIONS/,
  'Android 13 notification permission missing from manifest');
 assert.match(manifest,/android\.permission\.ACCESS_FINE_LOCATION/,
  'Precise-location permission missing from manifest');
+assert.match(manifest,/android\.permission\.SCHEDULE_EXACT_ALARM/,'User-grant exact alarm permission missing');
+assert.doesNotMatch(manifest,/android\.permission\.USE_EXACT_ALARM/,'Restricted exact alarm permission is not allowed');
+assert.equal(html.split('id="isl-exact-v13"').length-1,1,'Permission-aware UI missing or duplicated');
 const contentReview=integrated?html:fs.readFileSync(path.join(base,'islamiyat-content-review.js'),'utf8');
 assert.match(contentReview,/requestPermissions\(\)/,
  'User-initiated notification permission request is missing');
