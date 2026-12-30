@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'366d8a2f4b94c2bddddd2a1b3b386ead676f805216127c81df41d841f6ca17de','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'b9b0966295dfdbf78db7dbef7d50d3a564744d243f18bd8cd5b302585fde0a6c','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -125,16 +125,19 @@ assert.match(html,/prayer-notif-footer/);
 console.log("Verified periodic persistence and fixed footer in packaged HTML.");
 
 assert.match(html,/id="islamiyat-v15-ui"/);
-assert.equal(html.split('id="periodic-choice-save"').length-1,1);
+assert.doesNotMatch(html,/periodic-choice-save|periodic-choice-note|savePeriodicReminderChoice/);
+assert.match(html,/id="periodic-save-status" role="status" aria-live="polite" hidden/);
+assert.match(html,/periodicFeedbackTimer=setTimeout/);
+assert.match(html,/},2500\)/);
 assert.ok(html.indexOf('id="prayer-notif-rows"')<html.indexOf('id="periodic-reminder-options"'));
 assert.match(html,/isl-exact-status\[data-state="granted"\]/);
 assert.match(html,/isl-exact-status\[data-state="denied"\]/);
-console.log("Verified V15 prayer order, explicit periodic save and exact permission states in packaged HTML.");
+console.log("Verified V17 prayer order, automatic periodic save and exact permission states in packaged HTML.");
 
 assert.match(html,/id="isl-v16-startup-state"/);
 assert.ok(html.indexOf('id="isl-v16-startup-state"')<html.indexOf('id="islamiyat-splash"'));
 assert.equal(html.split('window.showIslamiyatSplashThen=').length,2);
 assert.match(html,/deeni_startup_completed_v16/);
 assert.match(html,/showIslamiyatSplashThen\("islamiyat-gateway",0\)/);
-assert.match(html,/APP_VERSION="V7\.4\.4/);
+assert.match(html,/APP_VERSION="V7\.4\.5/);
 console.log("Verified one-time introduction and direct returning-user gateway in packaged HTML.");
