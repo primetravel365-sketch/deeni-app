@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       version_code:
-        description: 'Play version code (18: periodic audio recovery and silent location startup)'
+        description: 'Play version code (19: visible immediate reminder selection confirmation)'
         required: false
-        default: '18'
+        default: '19'
         type: string
 
 jobs:
@@ -55,6 +55,9 @@ jobs:
 
       - name: Repair periodic audio scheduling and false location permission prompt
         run: node scripts/islamiyat-v18-periodic-location.cjs
+
+      - name: Show reminder selection confirmation immediately in the selected row
+        run: node scripts/islamiyat-v19-visible-periodic-feedback.cjs
 
       - name: Run periodic reminder, exact alarm and startup regression tests
         run: |
@@ -112,7 +115,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon -PislVersionCode=18
+        run: ./gradlew assembleDebug --no-daemon -PislVersionCode=19
 
       - name: Verify APK manifest security and background prayer permissions
         run: |
@@ -121,54 +124,54 @@ jobs:
           test "$(unzip -p "$APK" assets/public/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum www/index.html | cut -d' ' -f1)"
           AAPT2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n1)"
           test -x "$AAPT2"
-          "$AAPT2" dump badging "$APK" > build-reports/v746-apk-badging.txt
+          "$AAPT2" dump badging "$APK" > build-reports/v747-apk-badging.txt
           echo "APK badging:"
-          head -n 12 build-reports/v746-apk-badging.txt
+          head -n 12 build-reports/v747-apk-badging.txt
           APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort -V | tail -n1)"
           test -x "$APKANALYZER"
-          "$APKANALYZER" manifest print "$APK" > build-reports/v746-apk-manifest.xml
+          "$APKANALYZER" manifest print "$APK" > build-reports/v747-apk-manifest.xml
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
-          manifest = ET.parse('build-reports/v746-apk-manifest.xml').getroot()
+          manifest = ET.parse('build-reports/v747-apk-manifest.xml').getroot()
           ns = '{http://schemas.android.com/apk/res/android}'
           sdk = manifest.find('uses-sdk')
           actual = (manifest.attrib.get('package'), manifest.attrib.get(ns+'versionCode'), sdk.attrib.get(ns+'minSdkVersion'), sdk.attrib.get(ns+'targetSdkVersion'))
           print('APK manifest: package, versionCode, minSdk, targetSdk:', actual)
-          assert actual == ('com.deeni.islamiyat', '18', '24', '36'), actual
+          assert actual == ('com.deeni.islamiyat', '19', '24', '36'), actual
           PY
-          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v746-apk-manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|USE_EXACT_ALARM' build-reports/v746-apk-manifest.txt; then
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" > build-reports/v747-apk-manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|USE_EXACT_ALARM' build-reports/v747-apk-manifest.txt; then
             echo "Unexpected sensitive permission or service"; exit 1
           fi
           for key in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WAKE_LOCK AzanPlaybackService PeriodicReminderService BootReceiver; do
-            grep -q "$key" build-reports/v746-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
+            grep -q "$key" build-reports/v747-apk-manifest.txt || { echo "Missing retained background capability: $key"; exit 1; }
           done
 
       - name: Upload APK manifest audit
         uses: actions/upload-artifact@v4
         with:
-          name: islamiyat-v746-apk-manifest
-          path: build-reports/v746-apk-manifest.txt
+          name: islamiyat-v747-apk-manifest
+          path: build-reports/v747-apk-manifest.txt
           if-no-files-found: error
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: deeni-app-google-play-v18-debug-apk
+          name: deeni-app-google-play-v19-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - name: Build unsigned release AAB (API 36)
         if: github.ref == 'refs/heads/release/islamiyat-v7-4-2-periodic-hotfix'
         env:
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '18' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '19' }}
         working-directory: android
         run: ./gradlew bundleRelease --no-daemon "-PislVersionCode=$APP_VERSION_CODE"
 
       - name: Validate Android App Bundle
         if: github.ref == 'refs/heads/release/islamiyat-v7-4-2-periodic-hotfix'
         env:
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '18' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '19' }}
         run: |
           AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
@@ -176,22 +179,22 @@ jobs:
           test "$(unzip -p "$AAB" base/assets/public/index.html | sha256sum | cut -d' ' -f1)" = "$(sha256sum www/index.html | cut -d' ' -f1)"
           curl --fail --location --retry 3 -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
           java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$AAB"
-          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > build-reports/v746-aab-manifest.xml
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$AAB" > build-reports/v747-aab-manifest.xml
           python3 - <<'PY'
           import os
           import xml.etree.ElementTree as ET
-          manifest = ET.parse('build-reports/v746-aab-manifest.xml').getroot()
+          manifest = ET.parse('build-reports/v747-aab-manifest.xml').getroot()
           ns = '{http://schemas.android.com/apk/res/android}'
           sdk = manifest.find('uses-sdk')
           actual = (manifest.attrib.get('package'), manifest.attrib.get(ns+'versionCode'), sdk.attrib.get(ns+'minSdkVersion'), sdk.attrib.get(ns+'targetSdkVersion'))
           print('AAB manifest: package, versionCode, minSdk, targetSdk:', actual)
           assert actual == ('com.deeni.islamiyat', os.environ['APP_VERSION_CODE'], '24', '36'), actual
           PY
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|USE_EXACT_ALARM' build-reports/v746-aab-manifest.xml; then
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android.accessibilityservice.AccessibilityService|OptionalVolumeStopService|SYSTEM_ALERT_WINDOW|READ_SMS|RECEIVE_SMS|BIND_NOTIFICATION_LISTENER_SERVICE|USE_EXACT_ALARM' build-reports/v747-aab-manifest.xml; then
             exit 1
           fi
           for key in POST_NOTIFICATIONS SCHEDULE_EXACT_ALARM FOREGROUND_SERVICE_MEDIA_PLAYBACK RECEIVE_BOOT_COMPLETED WAKE_LOCK AzanPlaybackService PeriodicReminderService BootReceiver; do
-            grep -q "$key" build-reports/v746-aab-manifest.xml
+            grep -q "$key" build-reports/v747-aab-manifest.xml
           done
           if unzip -Z1 "$AAB" | grep -E '^META-INF/.*\.(RSA|DSA|EC|SF)$'; then
             echo "Candidate should be unsigned"; exit 1
@@ -201,7 +204,7 @@ jobs:
         if: github.ref == 'refs/heads/release/islamiyat-v7-4-2-periodic-hotfix'
         uses: actions/upload-artifact@v4
         with:
-          name: deeni-app-v746-google-play-v18-unsigned-aab-api36
+          name: deeni-app-v747-google-play-v19-unsigned-aab-api36
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
@@ -209,6 +212,6 @@ jobs:
         if: github.ref == 'refs/heads/release/islamiyat-v7-4-2-periodic-hotfix'
         uses: actions/upload-artifact@v4
         with:
-          name: islamiyat-v746-aab-manifest
-          path: build-reports/v746-aab-manifest.xml
+          name: islamiyat-v747-aab-manifest
+          path: build-reports/v747-aab-manifest.xml
           if-no-files-found: error

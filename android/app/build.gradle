@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-// Google Play Console: candidate 18 repairs periodic audio scheduling and location startup.
-def islVersionCode = providers.gradleProperty('islVersionCode').orElse('18').get()
+// Google Play Console: candidate 19 changes only reminder selection feedback.
+def islVersionCode = providers.gradleProperty('islVersionCode').orElse('19').get()
 if (!(islVersionCode ==~ /[1-9][0-9]*/) || islVersionCode.toBigInteger() > 2100000000) {
     throw new GradleException("Invalid Play version code")
 }
@@ -14,7 +14,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode islVersionCode.toInteger()
-        versionName "7.4.6"
+        versionName "7.4.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

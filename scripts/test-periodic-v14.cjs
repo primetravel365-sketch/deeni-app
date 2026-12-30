@@ -17,7 +17,7 @@ const devices=()=>({minutes:0,configured:false,exact:true,notifications:true,cal
 function boot(store,phone,android=true){
  const timers=new Map();let timerId=0;
  const elements=new Map(),element=id=>{
-  if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:true,dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},getAttribute(){return 'false'},removeAttribute(){},append(){},parentElement:null});
+  if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',hidden:true,dataset:{},style:{},scrollIntoView(){},classList:{toggle(){},add(){},remove(){}},setAttribute(){},getAttribute(){return 'false'},removeAttribute(){},append(){},parentElement:null});
   return elements.get(id);
  };
  const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
@@ -40,16 +40,17 @@ function boot(store,phone,android=true){
  });
  ctx.window=ctx;
  vm.runInContext(source+'\n'+html.slice(openStart,openEnd)+'\n'+html.slice(saveStart,saveEnd)+'\nthis.run={select:setPeriodicReminderInterval,schedule:schedulePeriodicReminders,open:openPrayerNotifSettings,close:closePrayerNotifSettings,save:savePrayerNotifSettings,interval:()=>periodicReminderIntervalMin,queue:()=>periodicQueue};',ctx);
- return {run:ctx.run,element,timers,expire(){for(const [id,t] of [...timers]){assert.equal(t.ms,2500);timers.delete(id);t.fn()}}};
+ return {run:ctx.run,element,timers,expire(){for(const [id,t] of [...timers]){assert.equal(t.ms,3500);timers.delete(id);t.fn()}}};
 }
 (async()=>{
  const store=new Map(),phone=devices();
  let app=boot(store,phone);await app.run.schedule();assert.equal(app.element('periodic-save-status').hidden,true);
  for(const minutes of [5,10,15,30]){
   app.run.open();app.run.select(minutes);
-  assert.equal(app.element("periodic-save-status").hidden,false);assert.equal(app.element("periodic-save-status").dataset.state,"saving");
+  assert.equal(app.element("periodic-save-status").hidden,false);assert.equal(app.element("periodic-save-status").dataset.state,"saved");
   assert.equal(store.get(PENDING),String(minutes),'selection journal before native callback');
   assert.equal(store.get(KEY),String(minutes),'selection mirror immediate');
+  assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');assert.equal(app.element('periodic-save-status').style.order,minutes<=10?'3':'5');
   await app.run.queue();assert.equal(app.element('periodic-save-status').dataset.state,'saved');assert.equal(phone.restarts.at(-1),true);assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
   assert.equal(app.element('periodic-save-status').hidden,false);assert.equal(app.timers.size,1);
   app.expire();assert.equal(app.element('periodic-save-status').hidden,true);assert.equal(app.element('periodic-save-status').textContent,'');
@@ -81,13 +82,19 @@ function boot(store,phone,android=true){
  app.run.select(15);await app.run.schedule();await new Promise(r=>setImmediate(r));assert.equal(phone.minutes,15);assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
  // Bridge failure still journals the intent and restores on next launch.
  phone.fail=true;app.run.select(10);assert.equal((await app.run.queue()).ok,false);assert.equal(store.get(PENDING),'10');phone.fail=false;app=boot(store,phone);await app.run.schedule();assert.equal(phone.minutes,10);
+ // Confirm the durable preference before the native callback, but do not show a duplicate success when it returns later.
+ let resolveSlow;phone.delay=new Promise(r=>resolveSlow=r);app.run.select(15);await new Promise(r=>setImmediate(r));
+ assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
+ const feedback=[...app.timers].find(([,t])=>t.ms===3500);assert.ok(feedback);app.timers.delete(feedback[0]);feedback[1].fn();
+ assert.equal(app.element('periodic-save-status').hidden,true);
+ resolveSlow();phone.delay=null;await app.run.queue();assert.equal(phone.minutes,15);assert.equal(app.element('periodic-save-status').hidden,true);
  // A hung native callback must not leave the UI blank or freeze the queue.
  phone.hang=true;app.run.select(30);await new Promise(r=>setImmediate(r));
- assert.equal(app.element('periodic-save-status').dataset.state,'saving');
+ assert.equal(app.element('periodic-save-status').dataset.state,'saved');
  const hung=[...app.timers].find(([id,t])=>t.ms===10000);assert.ok(hung);app.timers.delete(hung[0]);hung[1].fn();
  assert.equal((await app.run.queue()).ok,false);assert.equal(app.element('periodic-save-status').dataset.state,'error');
  phone.hang=false;app.run.select(5);await app.run.queue();assert.equal(phone.minutes,5);assert.equal(app.element('periodic-save-status').dataset.state,'saved');
  // Preview still retains the chosen interval.
  const web=new Map();app=boot(web,devices(),false);app.run.select(5);await app.run.queue();app=boot(web,devices(),false);assert.equal(app.run.interval(),5);
- console.log('PASS periodic V18: visible saving, native alarm confirmed and bridge timeout recovery, automatic save, temporary success, no duplicate save button, no startup success, 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
+ console.log('PASS periodic V19: immediate visible local save, adjacent row, no repeat on delayed native acknowledgement, native alarm confirmed and bridge timeout recovery, automatic save, temporary success, no duplicate save button, no startup success, 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
 })().catch(e=>{console.error(e);process.exitCode=1});
