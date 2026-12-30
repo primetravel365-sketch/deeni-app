@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-// Google Play Console: candidate 15 preserves periodic reminders and clarifies permission state.
-def islVersionCode = providers.gradleProperty('islVersionCode').orElse('15').get()
+// Google Play Console: candidate 16 restores direct launch after initial onboarding.
+def islVersionCode = providers.gradleProperty('islVersionCode').orElse('16').get()
 if (!(islVersionCode ==~ /[1-9][0-9]*/) || islVersionCode.toBigInteger() > 2100000000) {
     throw new GradleException("Invalid Play version code")
 }
@@ -14,7 +14,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode islVersionCode.toInteger()
-        versionName "7.4.3"
+        versionName "7.4.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

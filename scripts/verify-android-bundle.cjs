@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'c45458eb71811572e4ee7373b5b398f41b7c3c373258217d30e28a9e594f72a6','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'366d8a2f4b94c2bddddd2a1b3b386ead676f805216127c81df41d841f6ca17de','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -130,3 +130,11 @@ assert.ok(html.indexOf('id="prayer-notif-rows"')<html.indexOf('id="periodic-remi
 assert.match(html,/isl-exact-status\[data-state="granted"\]/);
 assert.match(html,/isl-exact-status\[data-state="denied"\]/);
 console.log("Verified V15 prayer order, explicit periodic save and exact permission states in packaged HTML.");
+
+assert.match(html,/id="isl-v16-startup-state"/);
+assert.ok(html.indexOf('id="isl-v16-startup-state"')<html.indexOf('id="islamiyat-splash"'));
+assert.equal(html.split('window.showIslamiyatSplashThen=').length,2);
+assert.match(html,/deeni_startup_completed_v16/);
+assert.match(html,/showIslamiyatSplashThen\("islamiyat-gateway",0\)/);
+assert.match(html,/APP_VERSION="V7\.4\.4/);
+console.log("Verified one-time introduction and direct returning-user gateway in packaged HTML.");
