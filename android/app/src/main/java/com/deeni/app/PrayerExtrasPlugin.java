@@ -90,6 +90,7 @@ public class PrayerExtrasPlugin extends Plugin {
           result.put("configured",PeriodicReminderScheduler.configured(c));
           result.put("exact",AlarmAccess.allowed(c));
           result.put("notifications",PeriodicReminderScheduler.permitted(c));
+          result.put("scheduledAt",PeriodicReminderScheduler.next(c));
           call.resolve(result);
         }catch(Exception e){call.reject("periodic state unavailable",e);}
       });
@@ -98,8 +99,8 @@ public class PrayerExtrasPlugin extends Plugin {
       Integer n=call.getInt("minutes");if(n==null||!PeriodicReminderScheduler.allowed(n)){call.reject("invalid interval");return;}
       getActivity().runOnUiThread(()->{
         try{
-          boolean ok=PeriodicReminderScheduler.configure(getContext(),n);
-          JSObject result=new JSObject();result.put("ok",ok);result.put("minutes",PeriodicReminderScheduler.minutes(getContext()));result.put("configured",PeriodicReminderScheduler.configured(getContext()));result.put("exact",AlarmAccess.allowed(getContext()));call.resolve(result);
+          boolean ok=PeriodicReminderScheduler.configure(getContext(),n,Boolean.TRUE.equals(call.getBoolean("restart",false)));
+          JSObject result=new JSObject();result.put("ok",ok);result.put("minutes",PeriodicReminderScheduler.minutes(getContext()));result.put("configured",PeriodicReminderScheduler.configured(getContext()));result.put("exact",n==0?AlarmAccess.allowed(getContext()):PeriodicReminderScheduler.exact(getContext()));result.put("notifications",PeriodicReminderScheduler.permitted(getContext()));result.put("scheduledAt",PeriodicReminderScheduler.next(getContext()));call.resolve(result);
         }catch(Exception e){call.reject("periodic configuration failed",e);}
       });
     }

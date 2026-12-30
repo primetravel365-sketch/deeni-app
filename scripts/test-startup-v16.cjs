@@ -57,7 +57,7 @@ assert.equal(store.get(COMPLETE),'1');assert.equal(store.get(DONE),'1');
 assert.equal(app.activations.at(-1),'islamiyat-gateway');
 for(let i=0;i<3;i++){
  app=make(store);app.main();assert.equal(app.beforeSplash.target,'islamiyat-gateway');assert.equal(app.root.classList.contains('isl-no-intro'),true);
- assert.deepEqual(app.activations,['islamiyat-gateway']);assert.equal(app.timers.size,0);assert.ok(!app.elements.has('islamiyat-splash'));
+ assert.deepEqual(app.activations,['islamiyat-gateway']);assert.equal(app.timers.size,0);assert.ok(!app.elements.has('islamiyat-splash'));assert.deepEqual(app.toasts,[],'completed startup must not display a false location permission prompt before GPS fix');
 }
 // Migrate already-configured V13/V15 users without needing to enter preferences again.
 for(const done of [null,'1']){

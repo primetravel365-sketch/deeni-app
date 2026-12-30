@@ -1,6 +1,8 @@
 package com.deeni.app;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.Context;
 import java.lang.ref.WeakReference;
 import android.view.KeyEvent;
@@ -9,6 +11,15 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     private static WeakReference<MainActivity> current=new WeakReference<>(null);
     private final VolumeStopGate gate=new VolumeStopGate();
+    private final Handler periodicCheckHandler=new Handler(Looper.getMainLooper());
+    private boolean periodicForeground;
+    private final Runnable periodicCheck=new Runnable(){
+        @Override public void run(){
+            if(!periodicForeground)return;
+            try{PeriodicReminderScheduler.checkForegroundDue(MainActivity.this);}catch(Exception e){android.util.Log.w("IslamiyatPeriodic","Foreground check",e);}
+            if(periodicForeground)periodicCheckHandler.postDelayed(this,5000L);
+        }
+    };
     static boolean canStopOwnWebAudio(){
         MainActivity activity=current.get();
         return PrayerExtrasPlugin.webAudioActive&&activity!=null&&!activity.isDestroyed()
@@ -37,8 +48,13 @@ public class MainActivity extends BridgeActivity {
     @Override public void onResume(){
         super.onResume();
         AlarmAccess.reconcile(this,false);
+        periodicForeground=true;periodicCheckHandler.removeCallbacks(periodicCheck);periodicCheck.run();
+    }
+    @Override public void onPause(){
+        periodicForeground=false;periodicCheckHandler.removeCallbacks(periodicCheck);super.onPause();
     }
     @Override public void onDestroy(){
+        periodicForeground=false;periodicCheckHandler.removeCallbacks(periodicCheck);
         gate.clear();
         if(current.get()==this){current.clear();PrayerExtrasPlugin.webAudioActive=false;}
         super.onDestroy();

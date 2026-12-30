@@ -13,7 +13,7 @@ assert.ok(html.indexOf('id="prayer-notif-rows"')<html.indexOf('id="periodic-remi
 assert.doesNotMatch(html,/periodic-choice-save|periodic-choice-note|savePeriodicReminderChoice/);
 assert.match(html,/id="periodic-save-status" role="status" aria-live="polite" hidden/);
 assert.match(html,/<\/div><div class="prayer-notif-footer"><button[^>]*id="prayer-notif-save"/);
-const devices=()=>({minutes:0,configured:false,exact:true,notifications:true,calls:[],delay:null,fail:false});
+const devices=()=>({minutes:0,configured:false,exact:true,notifications:true,calls:[],delay:null,fail:false,hang:false,restarts:[]});
 function boot(store,phone,android=true){
  const timers=new Map();let timerId=0;
  const elements=new Map(),element=id=>{
@@ -24,12 +24,13 @@ function boot(store,phone,android=true){
  const api={checkPermissions:async()=>({display:phone.notifications?'granted':'denied'}),requestPermissions:async()=>({display:phone.notifications?'granted':'denied'})};
  const extras={
   getPeriodic:async()=>({minutes:phone.minutes,configured:phone.configured,exact:phone.exact,notifications:phone.notifications}),
-  setPeriodic:async({minutes})=>{
-   phone.calls.push(minutes);
+  setPeriodic:async({minutes,restart})=>{
+   phone.calls.push(minutes);phone.restarts.push(restart);
+   if(phone.hang)return new Promise(()=>{});
    if(phone.delay)await phone.delay;
    if(phone.fail)throw Error('simulated bridge failure');
    phone.minutes=minutes;phone.configured=true;
-   return {minutes,configured:true,ok:minutes===0||phone.notifications,exact:phone.exact};
+   return {minutes,configured:true,ok:minutes===0||phone.notifications,exact:phone.exact,notifications:phone.notifications,scheduledAt:minutes>0&&phone.notifications?Date.now()+minutes*60000:0};
   }
  };
  const ctx=vm.createContext({setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId},clearTimeout:id=>timers.delete(id),console:{error(){},warn(){}},document:{getElementById:element,documentElement:{lang:'ar'},querySelector(){return null}},
@@ -46,9 +47,10 @@ function boot(store,phone,android=true){
  let app=boot(store,phone);await app.run.schedule();assert.equal(app.element('periodic-save-status').hidden,true);
  for(const minutes of [5,10,15,30]){
   app.run.open();app.run.select(minutes);
+  assert.equal(app.element("periodic-save-status").hidden,false);assert.equal(app.element("periodic-save-status").dataset.state,"saving");
   assert.equal(store.get(PENDING),String(minutes),'selection journal before native callback');
   assert.equal(store.get(KEY),String(minutes),'selection mirror immediate');
-  await app.run.queue();assert.equal(app.element('periodic-save-status').dataset.state,'saved');assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
+  await app.run.queue();assert.equal(app.element('periodic-save-status').dataset.state,'saved');assert.equal(phone.restarts.at(-1),true);assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
   assert.equal(app.element('periodic-save-status').hidden,false);assert.equal(app.timers.size,1);
   app.expire();assert.equal(app.element('periodic-save-status').hidden,true);assert.equal(app.element('periodic-save-status').textContent,'');
   assert.equal(phone.minutes,minutes,'automatic save retains selected interval');app.run.close();
@@ -79,7 +81,13 @@ function boot(store,phone,android=true){
  app.run.select(15);await app.run.schedule();await new Promise(r=>setImmediate(r));assert.equal(phone.minutes,15);assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
  // Bridge failure still journals the intent and restores on next launch.
  phone.fail=true;app.run.select(10);assert.equal((await app.run.queue()).ok,false);assert.equal(store.get(PENDING),'10');phone.fail=false;app=boot(store,phone);await app.run.schedule();assert.equal(phone.minutes,10);
+ // A hung native callback must not leave the UI blank or freeze the queue.
+ phone.hang=true;app.run.select(30);await new Promise(r=>setImmediate(r));
+ assert.equal(app.element('periodic-save-status').dataset.state,'saving');
+ const hung=[...app.timers].find(([id,t])=>t.ms===10000);assert.ok(hung);app.timers.delete(hung[0]);hung[1].fn();
+ assert.equal((await app.run.queue()).ok,false);assert.equal(app.element('periodic-save-status').dataset.state,'error');
+ phone.hang=false;app.run.select(5);await app.run.queue();assert.equal(phone.minutes,5);assert.equal(app.element('periodic-save-status').dataset.state,'saved');
  // Preview still retains the chosen interval.
  const web=new Map();app=boot(web,devices(),false);app.run.select(5);await app.run.queue();app=boot(web,devices(),false);assert.equal(app.run.interval(),5);
- console.log('PASS periodic V17: automatic save, temporary success, no duplicate save button, no startup success, 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
+ console.log('PASS periodic V18: visible saving, native alarm confirmed and bridge timeout recovery, automatic save, temporary success, no duplicate save button, no startup success, 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
 })().catch(e=>{console.error(e);process.exitCode=1});

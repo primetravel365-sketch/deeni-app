@@ -29,7 +29,7 @@ public class PeriodicReminderService extends Service {
     private AudioFocusRequest focus;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final AudioManager.OnAudioFocusChangeListener focusListener=change->{if(change<0)finish();};
-    private static final int[] SOUNDS={R.raw.periodic_reminder_sound,R.raw.periodic_salawat,R.raw.periodic_istighfar,R.raw.periodic_tasbih,R.raw.periodic_lailaha};
+    static final int[] SOUNDS={R.raw.periodic_reminder_sound,R.raw.periodic_salawat,R.raw.periodic_istighfar,R.raw.periodic_tasbih,R.raw.periodic_lailaha};
     @Override public IBinder onBind(Intent i){return null;}
     static boolean isPlaying(){return running!=null&&running.player!=null;}
     static void stopPlayback(Context c){
@@ -51,19 +51,21 @@ public class PeriodicReminderService extends Service {
         prePrayer=pre?i.getIntExtra("prayer",-1):-1;
         activeToken=SystemClock.elapsedRealtimeNanos();
         // Post immediately to satisfy the foreground-service start contract, even if prayer won the race.
-        try{startForeground(NOTIFICATION,notification());}catch(Exception e){finish();return START_NOT_STICKY;}
+        try{startForeground(NOTIFICATION,notification());}catch(Exception e){finish();if(!pre)PeriodicReminderNotice.show(this,generation);return START_NOT_STICKY;}
         if((!pre&&!PeriodicReminderScheduler.canPlay(this,generation))||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
         running=this;
         try{
             AudioAttributes attr=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             audio=(AudioManager)getSystemService(AUDIO_SERVICE);
-            if(audio==null||audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL){finish();return START_NOT_STICKY;}
+            if(audio==null||audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL){if(!pre)PeriodicReminderScheduler.outcome(this,"ringer_silent");finish();return START_NOT_STICKY;}
             int granted;
             if(Build.VERSION.SDK_INT>=26){
                 focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attr).setOnAudioFocusChangeListener(focusListener).build();
                 granted=audio.requestAudioFocus(focus);
             }else granted=audio.requestAudioFocus(focusListener,AudioManager.STREAM_NOTIFICATION,AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
-            if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED||PeriodicReminderScheduler.prayerHasPriority(this)){finish();return START_NOT_STICKY;}
+            if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED||PeriodicReminderScheduler.prayerHasPriority(this)){
+                finish();if(!pre&&!PeriodicReminderScheduler.prayerHasPriority(this))PeriodicReminderNotice.show(this,generation);return START_NOT_STICKY;
+            }
             int index=PrayerExtras.prefs(this).getInt("periodic_index",0)%SOUNDS.length;
             if(index<0)index=0;
             if(pre){
@@ -72,19 +74,21 @@ public class PeriodicReminderService extends Service {
                 player.setDataSource(this,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
                 player.prepare();
             }else player=MediaPlayer.create(this,SOUNDS[index],attr,AudioManager.AUDIO_SESSION_ID_GENERATE);
-            if(player==null){finish();return START_NOT_STICKY;}
+            if(player==null){finish();if(!pre)PeriodicReminderNotice.show(this,generation);return START_NOT_STICKY;}
             player.setOnCompletionListener(p->finish());
             player.setOnErrorListener((p,w,e)->{finish();return true;});
             if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
             safeControls=new SafePlaybackControls(this,ScreenStopGate.Kind.REMINDER,notificationTitle(),this::finish);
             safeControls.start();
             player.start();
+            if(!pre)PeriodicReminderScheduler.outcome(this,"playing");
             updateNotification();
             if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
             handler.postDelayed(this::finish,30000L);
-        }catch(Exception e){finish();}
+        }catch(Exception e){android.util.Log.w("IslamiyatPeriodic","Media playback failed",e);boolean started=player!=null&&isPlayerPlaying();finish();if(!pre&&!started)PeriodicReminderNotice.show(this,generation);}
         return START_NOT_STICKY;
     }
+    private boolean isPlayerPlaying(){try{return player!=null&&player.isPlaying();}catch(Exception ignored){return false;}}
     private String notificationTitle(){return prePrayer>=0?PrayerLocale.texts(this)[0]:PrayerLocale.playback(this)[5];}
     private void updateNotification(){
         try{NotificationManager manager=getSystemService(NotificationManager.class);if(manager!=null)manager.notify(NOTIFICATION,notification());}catch(Exception ignored){}

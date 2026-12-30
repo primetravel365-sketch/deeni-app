@@ -8,6 +8,7 @@ import android.app.NotificationChannel;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.util.Log;
 import androidx.core.content.ContextCompat;
 import com.capacitorjs.plugins.localnotifications.NotificationStorage;
 import com.capacitorjs.plugins.localnotifications.TimedNotificationPublisher;
@@ -21,7 +22,17 @@ final class PeriodicReminderScheduler {
     static int minutes(Context c){return PrayerExtras.prefs(c).getInt("periodic_minutes",0);}
     static boolean configured(Context c){return PrayerExtras.prefs(c).getBoolean("periodic_configured_v14",false);}
     static long generation(Context c){return PrayerExtras.prefs(c).getLong("periodic_generation_v7",0);}
-    static boolean permitted(Context c){return Build.VERSION.SDK_INT<33||ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
+    static boolean permitted(Context c){
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        return (Build.VERSION.SDK_INT<33||ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
+                &&nm!=null&&nm.areNotificationsEnabled();
+    }
+    static long next(Context c){return PrayerExtras.prefs(c).getLong("periodic_next",0);}
+    static boolean exact(Context c){return PrayerExtras.prefs(c).getBoolean("periodic_exact",false)&&AlarmAccess.allowed(c);}
+    static void outcome(Context c,String result){
+        PrayerExtras.prefs(c).edit().putString("periodic_last_outcome",result).putLong("periodic_last_outcome_at",System.currentTimeMillis()).apply();
+        Log.i("IslamiyatPeriodic",result);
+    }
     static boolean canPlay(Context c,long generation){
         return PrayerExtras.prefs(c).getBoolean("periodic_migrated_v7",false)&&minutes(c)>0&&generation==generation(c)&&permitted(c)&&!prayerHasPriority(c);
     }
@@ -56,19 +67,19 @@ final class PeriodicReminderScheduler {
         cancel(c);cancelLegacy(c);PeriodicReminderService.stopPeriodicOnly();
         PrayerExtras.prefs(c).edit().putBoolean("periodic_migrated_v7",true).commit();
     }
-    static boolean configure(Context c,int n){
+    static boolean configure(Context c,int n,boolean restart){
         if(!allowed(n))return false;
         migrate(c);int old=minutes(c);
-        if(old!=n||n==0){
+        if(old!=n||n==0||restart){
             // Persist OFF/changed interval before touching timers; old broadcasts cannot play after this point.
             if(!PrayerExtras.prefs(c).edit().putInt("periodic_minutes",n).putBoolean("periodic_configured_v14",true).putLong("periodic_generation_v7",generation(c)+1).commit())return false;
             cancel(c);PeriodicReminderService.stopPeriodicOnly();
         }
         if(!configured(c)&&!PrayerExtras.prefs(c).edit().putInt("periodic_minutes",n).putBoolean("periodic_configured_v14",true).commit())return false;
-        if(n==0){if(old!=0)cancelLegacy(c);return true;}
-        if(!permitted(c)){cancel(c);PeriodicReminderService.stopPeriodicOnly();return false;}
-        long previous=PrayerExtras.prefs(c).getLong("periodic_next",0);
-        if(old==n&&previous>System.currentTimeMillis()&&PrayerExtras.prefs(c).getBoolean("periodic_exact",true)==AlarmAccess.allowed(c)&&pending(c,ACTION,0,0,PendingIntent.FLAG_NO_CREATE)!=null)return true;
+        if(n==0){if(old!=0)cancelLegacy(c);outcome(c,"off");return true;}
+        if(!permitted(c)){cancel(c);PeriodicReminderService.stopPeriodicOnly();outcome(c,"notifications_disabled");return false;}
+        long previous=next(c);
+        if(!restart&&old==n&&previous>System.currentTimeMillis()&&PrayerExtras.prefs(c).getBoolean("periodic_exact",true)==AlarmAccess.allowed(c)&&pending(c,ACTION,0,0,PendingIntent.FLAG_NO_CREATE)!=null)return true;
         return arm(c,System.currentTimeMillis()+n*60000L);
     }
     static boolean arm(Context c,long when){
@@ -76,24 +87,37 @@ final class PeriodicReminderScheduler {
         AlarmManager am=c.getSystemService(AlarmManager.class);if(am==null)return false;
         try{
             boolean exact=AlarmAccess.arm(c,am,when,pending(c,ACTION,when,generation(c),PendingIntent.FLAG_UPDATE_CURRENT),false);
-            PrayerExtras.prefs(c).edit().putLong("periodic_next",when).putBoolean("periodic_exact",exact).apply();return true;
-        }catch(Exception e){cancel(c);return false;}
+            if(!PrayerExtras.prefs(c).edit().putLong("periodic_next",when).putBoolean("periodic_exact",exact).commit()){cancel(c);outcome(c,"alarm_storage_failed");return false;}
+            outcome(c,exact?"armed_exact":"armed_approximate");return true;
+        }catch(Exception e){Log.w("IslamiyatPeriodic","Cannot schedule reminder",e);cancel(c);outcome(c,"alarm_failed");return false;}
     }
-    static void rearm(Context c){migrate(c);if(minutes(c)>0)arm(c,System.currentTimeMillis()+minutes(c)*60000L);else cancel(c);}
+    static void rearm(Context c){
+        migrate(c);int n=minutes(c);
+        if(n<=0){cancel(c);return;}
+        long now=System.currentTimeMillis(),previous=next(c);
+        // Permission refresh/resume must not continually restart the selected countdown.
+        arm(c,previous>now?previous:now+n*60000L);
+    }
+    static void checkForegroundDue(Context c){
+        long when=next(c);
+        if(minutes(c)>0&&when>0&&when<=System.currentTimeMillis())deliver(c,when,generation(c));
+    }
     static boolean prayerHasPriority(Context c){
         return AzanPlaybackService.isPrayerPlaying()||AzanScheduler.prayerAlarmNear(c,System.currentTimeMillis(),90000L);
     }
     static void deliver(Context c,long when,long gen){
         long now=System.currentTimeMillis();int n=minutes(c);
-        if(n==0||gen!=generation(c)||when<=0||PrayerExtras.prefs(c).getLong("periodic_next",0)!=when)return;
-        boolean exact=PrayerExtras.prefs(c).getBoolean("periodic_exact",true)&&AlarmAccess.allowed(c);
-        long next=when+n*60000L;
-        if(next<=now)next=now+n*60000L;
+        if(!PeriodicDeliveryPolicy.current(n,generation(c),gen,when,next(c)))return;
+        boolean exact=exact(c);
+        long next=PeriodicDeliveryPolicy.following(when,now,n);
         arm(c,next);
-        if(now<when-1000L||!canPlay(c,gen))return;
-        if(!exact){if(now-when<n*60000L)ApproximateAlarmNotice.show(c,19860,PrayerLocale.playback(c)[5]);return;}
-        // Doze may delay an exact alarm; play at most one current reminder, not an old backlog.
-        if(now-when>Math.max(120000L,n*60000L))return;
-        try{ContextCompat.startForegroundService(c,new Intent(c,PeriodicReminderService.class).setAction(ACTION).putExtra("generation",gen));}catch(Exception ignored){}
+        if(now<when-1000L||!canPlay(c,gen)){outcome(c,"skipped_permission_or_prayer");return;}
+        // Inexact alarms may not start a media foreground service in the background.
+        // Android's notification channel can still play the bundled reminder sound.
+        if(!exact){PeriodicReminderNotice.show(c,gen);return;}
+        // Matching generation and occurrence only. Even if Doze delayed it, deliver one
+        // reminder, never a backlog: arm() already scheduled the next occurrence.
+        try{ContextCompat.startForegroundService(c,new Intent(c,PeriodicReminderService.class).setAction(ACTION).putExtra("generation",gen));outcome(c,"service_requested");}
+        catch(Exception e){Log.w("IslamiyatPeriodic","Media service start rejected; using notification",e);PeriodicReminderNotice.show(c,gen);}
     }
 }
