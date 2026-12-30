@@ -9,7 +9,9 @@ assert.ok(saveStart>0&&saveEnd>saveStart);
 const openStart=html.indexOf('function openPrayerNotifSettings(){'),openEnd=html.indexOf('/* V14:',openStart);
 assert.ok(openStart>0&&openEnd>openStart);
 assert.equal(html.split('id="prayer-notif-save"').length,2);
-assert.ok(html.indexOf('id="periodic-reminder-options"')<html.indexOf('id="prayer-notif-rows"'));
+assert.ok(html.indexOf('id="prayer-notif-rows"')<html.indexOf('id="periodic-reminder-options"'),'prayer rows precede periodic reminders');
+assert.equal(html.split('id="periodic-choice-save"').length,2);
+assert.match(html,/id="periodic-choice-save" onclick="savePeriodicReminderChoice\(\)"/);
 assert.match(html,/<\/div><div class="prayer-notif-footer"><button[^>]*id="prayer-notif-save"/);
 const devices=()=>({minutes:0,configured:false,exact:true,notifications:true,calls:[],delay:null,fail:false});
 function boot(store,phone,android=true){
@@ -35,7 +37,7 @@ function boot(store,phone,android=true){
  prayerSchedule:[],adhanNotificationsEnabled:false,fajrFollowupEnabled:()=>false,adhanPhase:'',finishAdhanSequence(){},PERIODIC_REMINDER_SOUNDS:[],
  });
  ctx.window=ctx;
- vm.runInContext(source+'\n'+html.slice(openStart,openEnd)+'\n'+html.slice(saveStart,saveEnd)+'\nthis.run={select:setPeriodicReminderInterval,schedule:schedulePeriodicReminders,open:openPrayerNotifSettings,close:closePrayerNotifSettings,save:savePrayerNotifSettings,interval:()=>periodicReminderIntervalMin,queue:()=>periodicQueue};',ctx);
+ vm.runInContext(source+'\n'+html.slice(openStart,openEnd)+'\n'+html.slice(saveStart,saveEnd)+'\nthis.run={select:setPeriodicReminderInterval,persist:savePeriodicReminderChoice,schedule:schedulePeriodicReminders,open:openPrayerNotifSettings,close:closePrayerNotifSettings,save:savePrayerNotifSettings,interval:()=>periodicReminderIntervalMin,queue:()=>periodicQueue};',ctx);
  return {run:ctx.run,element};
 }
 (async()=>{
@@ -45,7 +47,8 @@ function boot(store,phone,android=true){
   app.run.open();app.run.select(minutes);
   assert.equal(store.get(PENDING),String(minutes),'selection journal before native callback');
   assert.equal(store.get(KEY),String(minutes),'selection mirror immediate');
-  await app.run.queue();app.run.close();
+  await app.run.queue();assert.equal(app.element('periodic-save-status').dataset.state,'saved');assert.equal(app.element('periodic-save-status').textContent,'✓ تم الحفظ');
+  app.run.persist();await app.run.queue();assert.equal(phone.minutes,minutes,'manual save retains selected interval');app.run.close();
   assert.equal(phone.minutes,minutes);
   assert.equal(store.get(PENDING),undefined);
   app=boot(store,phone);await app.run.schedule();app.run.open();
@@ -70,5 +73,5 @@ function boot(store,phone,android=true){
  phone.fail=true;app.run.select(10);assert.equal((await app.run.queue()).ok,false);assert.equal(store.get(PENDING),'10');phone.fail=false;app=boot(store,phone);await app.run.schedule();assert.equal(phone.minutes,10);
  // Preview still retains the chosen interval.
  const web=new Map();app=boot(web,devices(),false);app.run.select(5);await app.run.queue();app=boot(web,devices(),false);assert.equal(app.run.interval(),5);
- console.log('PASS periodic V14: 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
+ console.log('PASS periodic V15: 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
 })().catch(e=>{console.error(e);process.exitCode=1});
