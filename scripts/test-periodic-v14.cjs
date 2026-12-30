@@ -1,0 +1,74 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('www/index.html','utf8');
+const start=html.indexOf('const PERIODIC_KEY='),end=html.indexOf('const iqamaPreviewAudio=',start);
+assert.ok(start>0&&end>start);
+const source=html.slice(start,end);
+const KEY='deeni_periodic_reminder_interval',PENDING='deeni_periodic_pending_v14';
+const saveStart=html.indexOf('async function savePrayerNotifSettings(){'),saveEnd=html.indexOf('\nfunction applyRealTimings(',saveStart);
+assert.ok(saveStart>0&&saveEnd>saveStart);
+const openStart=html.indexOf('function openPrayerNotifSettings(){'),openEnd=html.indexOf('/* V14:',openStart);
+assert.ok(openStart>0&&openEnd>openStart);
+assert.equal(html.split('id="prayer-notif-save"').length,2);
+assert.ok(html.indexOf('id="periodic-reminder-options"')<html.indexOf('id="prayer-notif-rows"'));
+assert.match(html,/<\/div><div class="prayer-notif-footer"><button[^>]*id="prayer-notif-save"/);
+const devices=()=>({minutes:0,configured:false,exact:true,notifications:true,calls:[],delay:null,fail:false});
+function boot(store,phone,android=true){
+ const elements=new Map(),element=id=>{
+  if(!elements.has(id))elements.set(id,{innerHTML:'',textContent:'',dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},getAttribute(){return 'false'},removeAttribute(){},append(){},parentElement:null});
+  return elements.get(id);
+ };
+ const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)};
+ const api={checkPermissions:async()=>({display:phone.notifications?'granted':'denied'}),requestPermissions:async()=>({display:phone.notifications?'granted':'denied'})};
+ const extras={
+  getPeriodic:async()=>({minutes:phone.minutes,configured:phone.configured,exact:phone.exact,notifications:phone.notifications}),
+  setPeriodic:async({minutes})=>{
+   phone.calls.push(minutes);
+   if(phone.delay)await phone.delay;
+   if(phone.fail)throw Error('simulated bridge failure');
+   phone.minutes=minutes;phone.configured=true;
+   return {minutes,configured:true,ok:minutes===0||phone.notifications,exact:phone.exact};
+  }
+ };
+ const ctx=vm.createContext({console:{error(){},warn(){}},document:{getElementById:element,documentElement:{lang:'ar'},querySelector(){return null}},
+ localStorage:storage,Capacitor:{isNativePlatform:()=>android,Plugins:{PrayerExtras:extras}},
+ getNativeNotif:()=>android?api:null,showToast(){},stopRowPreview(){},renderPrayerNotifRows(){},updateNotifSettingsUI(){},scheduleAdhanNotifications:async()=>({ok:true}),
+ prayerSchedule:[],adhanNotificationsEnabled:false,fajrFollowupEnabled:()=>false,adhanPhase:'',finishAdhanSequence(){},PERIODIC_REMINDER_SOUNDS:[],
+ });
+ ctx.window=ctx;
+ vm.runInContext(source+'\n'+html.slice(openStart,openEnd)+'\n'+html.slice(saveStart,saveEnd)+'\nthis.run={select:setPeriodicReminderInterval,schedule:schedulePeriodicReminders,open:openPrayerNotifSettings,close:closePrayerNotifSettings,save:savePrayerNotifSettings,interval:()=>periodicReminderIntervalMin,queue:()=>periodicQueue};',ctx);
+ return {run:ctx.run,element};
+}
+(async()=>{
+ const store=new Map(),phone=devices();
+ let app=boot(store,phone);await app.run.schedule();
+ for(const minutes of [5,10,15,30]){
+  app.run.open();app.run.select(minutes);
+  assert.equal(store.get(PENDING),String(minutes),'selection journal before native callback');
+  assert.equal(store.get(KEY),String(minutes),'selection mirror immediate');
+  await app.run.queue();app.run.close();
+  assert.equal(phone.minutes,minutes);
+  assert.equal(store.get(PENDING),undefined);
+  app=boot(store,phone);await app.run.schedule();app.run.open();
+  assert.equal(app.run.interval(),minutes,'saved after reopening app');
+  assert.match(app.element('periodic-reminder-options').innerHTML,new RegExp('aria-pressed="true" onclick="setPeriodicReminderInterval\\('+minutes+'\\)"'));
+  await app.run.save();assert.equal(phone.minutes,minutes,'prayer master independent');
+ }
+ app.run.select(0);await app.run.queue();assert.equal(phone.minutes,0);app=boot(store,phone);await app.run.schedule();assert.equal(app.run.interval(),0);
+ // Migration from v13 WebView selection, and native recovery when WebView storage is missing.
+ const legacy=new Map([[KEY,'15']]),migration=devices();app=boot(legacy,migration);await app.run.schedule();assert.equal(migration.minutes,15);
+ const recovered=new Map();app=boot(recovered,migration);await app.run.schedule();assert.equal(app.run.interval(),15);assert.equal(recovered.get(KEY),'15');
+ // An explicit durable pending choice survives process termination before the bridge completes.
+ const pending=new Map([[KEY,'15'],[PENDING,'5']]);app=boot(pending,migration);await app.run.schedule();assert.equal(migration.minutes,5);
+ // Permission denial preserves user intent, never writes OFF.
+ migration.notifications=false;app.run.select(10);let denied=await app.run.queue();assert.equal(denied.ok,false);assert.equal(migration.minutes,10);assert.equal(pending.get(KEY),'10');
+ app=boot(pending,migration);await app.run.schedule();assert.equal(app.run.interval(),10);assert.equal(migration.minutes,10);
+ migration.notifications=true;migration.exact=false;let approx=await app.run.schedule();assert.equal(approx.exact,false);assert.equal(migration.minutes,10);
+ migration.exact=true;await app.run.schedule();assert.equal(migration.minutes,10);
+ // Rapid taps while previous native request remains in flight must never reset the latest choice.
+ let release;phone.delay=new Promise(r=>release=r);app=boot(store,phone);app.run.select(5);await new Promise(r=>setImmediate(r));app.run.select(15);app.run.select(30);release();phone.delay=null;await app.run.queue();assert.equal(phone.minutes,30);assert.equal(store.get(KEY),'30');
+ // Bridge failure still journals the intent and restores on next launch.
+ phone.fail=true;app.run.select(10);assert.equal((await app.run.queue()).ok,false);assert.equal(store.get(PENDING),'10');phone.fail=false;app=boot(store,phone);await app.run.schedule();assert.equal(phone.minutes,10);
+ // Preview still retains the chosen interval.
+ const web=new Map();app=boot(web,devices(),false);app.run.select(5);await app.run.queue();app=boot(web,devices(),false);assert.equal(app.run.interval(),5);
+ console.log('PASS periodic V14: 5/10/15/30 reopen, OFF, migration, native recovery, interrupted save, permission denial/grant, approximate state, rapid taps, prayer-save independence, preview and fixed footer');
+})().catch(e=>{console.error(e);process.exitCode=1});

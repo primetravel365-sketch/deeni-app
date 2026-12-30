@@ -19,6 +19,7 @@ final class PeriodicReminderScheduler {
     private static final int REQUEST=9860, FIRST_LEGACY=500, END_LEGACY=800;
     static boolean allowed(int n){return n==0||n==5||n==10||n==15||n==30;}
     static int minutes(Context c){return PrayerExtras.prefs(c).getInt("periodic_minutes",0);}
+    static boolean configured(Context c){return PrayerExtras.prefs(c).getBoolean("periodic_configured_v14",false);}
     static long generation(Context c){return PrayerExtras.prefs(c).getLong("periodic_generation_v7",0);}
     static boolean permitted(Context c){return Build.VERSION.SDK_INT<33||ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
     static boolean canPlay(Context c,long generation){
@@ -60,9 +61,10 @@ final class PeriodicReminderScheduler {
         migrate(c);int old=minutes(c);
         if(old!=n||n==0){
             // Persist OFF/changed interval before touching timers; old broadcasts cannot play after this point.
-            if(!PrayerExtras.prefs(c).edit().putInt("periodic_minutes",n).putLong("periodic_generation_v7",generation(c)+1).commit())return false;
+            if(!PrayerExtras.prefs(c).edit().putInt("periodic_minutes",n).putBoolean("periodic_configured_v14",true).putLong("periodic_generation_v7",generation(c)+1).commit())return false;
             cancel(c);PeriodicReminderService.stopPeriodicOnly();
         }
+        if(!configured(c)&&!PrayerExtras.prefs(c).edit().putInt("periodic_minutes",n).putBoolean("periodic_configured_v14",true).commit())return false;
         if(n==0){if(old!=0)cancelLegacy(c);return true;}
         if(!permitted(c)){cancel(c);PeriodicReminderService.stopPeriodicOnly();return false;}
         long previous=PrayerExtras.prefs(c).getLong("periodic_next",0);
@@ -90,7 +92,8 @@ final class PeriodicReminderScheduler {
         arm(c,next);
         if(now<when-1000L||!canPlay(c,gen))return;
         if(!exact){if(now-when<n*60000L)ApproximateAlarmNotice.show(c,19860,PrayerLocale.playback(c)[5]);return;}
-        if(now-when>120000L)return;
+        // Doze may delay an exact alarm; play at most one current reminder, not an old backlog.
+        if(now-when>Math.max(120000L,n*60000L))return;
         try{ContextCompat.startForegroundService(c,new Intent(c,PeriodicReminderService.class).setAction(ACTION).putExtra("generation",gen));}catch(Exception ignored){}
     }
 }

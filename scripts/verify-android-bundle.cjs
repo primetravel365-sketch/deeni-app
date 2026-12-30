@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'840b2dfb415cd912c14a41bd30aabfbc6bfc753a28cd43693d80ccebd5f4bf79','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'2d9d0225d821d14b41d67bf23b2060c6ab174a7c9057e31378b18e59818ddd75','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -118,3 +118,8 @@ assert.match(followupService,/PendingIntent\.getBroadcast\(this, 7802/);
 assert.match(followupPlugin,/void stopIqamaNow\(PluginCall call\)/);
 assert.match(html,/id="iqama-immediate-stop-v3"/);
 assert.match(html,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+
+assert.match(html,/id="islamiyat-v14-periodic-layout"/);
+assert.match(html,/deeni_periodic_pending_v14/);
+assert.match(html,/prayer-notif-footer/);
+console.log("Verified periodic persistence and fixed footer in packaged HTML.");
