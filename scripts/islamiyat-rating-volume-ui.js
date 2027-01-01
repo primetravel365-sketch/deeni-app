@@ -15,10 +15,11 @@
  };
  const modes=["notification","media","stop_on_change"],$=id=>document.getElementById(id);
  const select=$("v20-volume-mode"),volumeStatus=$("v20-volume-status"),rateStatus=$("v20-rate-status");
+ const rateButtons=Array.from(document.querySelectorAll("#v20-rate-button [data-rating]"));
  const valid=value=>modes.includes(value);
  const native=()=>!!window.Capacitor?.isNativePlatform?.();
  const api=()=>window.Capacitor?.Plugins?.PrayerExtras;
- let mode="notification",volumeMessage=-1,rateMessage=-1,busy=false,ready=false;
+ let mode="notification",volumeMessage=-1,rateMessage=-1,busy=false,ready=false,selectedRate=0,ratingBusy=false;
  function paint(){
    const t=labels[document.documentElement.lang]||labels.ar;
    $("v20-rate-title").textContent=t[0];$("v20-rate-detail").textContent=t[1];
@@ -27,6 +28,13 @@
    $("v20-volume-help").textContent=t[6];volumeStatus.textContent=volumeMessage<0?"":t[volumeMessage];
    volumeStatus.dataset.state=volumeMessage===7?"saved":"";
    rateStatus.textContent=rateMessage<0?"":t[rateMessage];
+   for(const star of rateButtons){
+     const value=Number(star.dataset.rating),filled=value<=selectedRate;
+     star.dataset.filled=String(filled);star.textContent=filled?"★":"☆";
+     star.setAttribute("aria-pressed",String(value===selectedRate));
+     star.setAttribute("aria-label",value+" / 5 — "+t[0]);
+     star.disabled=ratingBusy;
+   }
  }
  async function load(){
    if(busy)return;
@@ -50,13 +58,18 @@
    }catch{select.value=mode;volumeMessage=8}
    finally{busy=false;select.disabled=false;paint()}
  });
- $("v20-rate-button").addEventListener("click",async()=>{
-   rateMessage=-1;paint();
-   if(native()){
-     try{await api().openPlayStoreRating()}catch{rateMessage=9;paint()}
-   }else{
-     window.open("https://play.google.com/store/apps/details?id=com.deeni.islamiyat","_blank","noopener,noreferrer");
-   }
+ // All five values follow the identical public Play Store route; no local rating is submitted.
+ for(const star of rateButtons)star.addEventListener("click",async()=>{
+   if(ratingBusy)return;
+   selectedRate=Number(star.dataset.rating);if(!Number.isInteger(selectedRate)||selectedRate<1||selectedRate>5)return;
+   ratingBusy=true;rateMessage=-1;paint();
+   // Leave the chosen count visibly highlighted before the native activity takes over.
+   await new Promise(resolve=>setTimeout(resolve,350));
+   try{
+     if(native())await api().openPlayStoreRating();
+     else window.open("https://play.google.com/store/apps/details?id=com.deeni.islamiyat","_blank","noopener,noreferrer");
+   }catch{rateMessage=9}
+   finally{ratingBusy=false;paint()}
  });
  new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  $("v71-safe-panel").addEventListener("toggle",()=>{if($("v71-safe-panel").open&&!ready)load()});

@@ -44,10 +44,17 @@ const {chromium}=require('playwright');
   assert.equal(await select.inputValue(),'stop_on_change');
   assert.match(await status.textContent(),/تعذّر الحفظ/);
   await p.evaluate(()=>{window.__fail=false});
-  const rating=p.locator('#v20-rate-button');
-  await rating.click();await p.waitForFunction(()=>window.__ratingCalls===1);
+  const rating=p.locator('#v20-rate-button button');
+  assert.equal(await rating.count(),5);
+  for(let n=1;n<=5;n++){
+    await rating.nth(n-1).click();
+    assert.equal(await p.locator('#v20-rate-button [data-filled="true"]').count(),n);
+    assert.equal(await rating.nth(n-1).getAttribute('aria-pressed'),'true');
+    await p.waitForFunction(n=>window.__ratingCalls===n,n);
+    await p.waitForFunction(()=>!document.querySelector('#v20-rate-button button').disabled);
+  }
   await p.evaluate(()=>{window.__fail=true});
-  await rating.click();await p.waitForFunction(()=>document.querySelector('#v20-rate-status').textContent.includes('تعذّر'));
+  await rating.nth(1).click();await p.waitForFunction(()=>document.querySelector('#v20-rate-status').textContent.includes('تعذّر'));
   for(const language of ['en','ur','fa','ku','ru','id','ms','hi','tr','ps','prs']){
     await p.evaluate(lang=>document.documentElement.lang=lang,language);
     await p.waitForFunction(()=>document.getElementById('v20-rate-title').textContent!=='قيّم تطبيق إسلاميات');

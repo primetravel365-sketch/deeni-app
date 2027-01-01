@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'52744c93c1f1b6274218f05630d93c5694a0d1167bee7f1b22d259f2daf9cbad','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'4338038a0cc2e01f90e04013fe43f46228cefffb492e11ede0e76fe4d3a9e88a','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -139,7 +139,7 @@ assert.ok(html.indexOf('id="isl-v16-startup-state"')<html.indexOf('id="islamiyat
 assert.equal(html.split('window.showIslamiyatSplashThen=').length,2);
 assert.match(html,/deeni_startup_completed_v16/);
 assert.match(html,/showIslamiyatSplashThen\("islamiyat-gateway",0\)/);
-assert.match(html,/APP_VERSION="V7\.4\.8/);
+assert.match(html,/APP_VERSION="V7\.4\.9/);
 console.log("Verified one-time introduction and direct returning-user gateway in packaged HTML.");
 
 assert.doesNotMatch(html,/if\(!userCoords\)showToast\('📍 يرجى منح الإذن للموقع/);
@@ -158,3 +158,17 @@ assert.match(html,/id="v20-rate-button"/);
 assert.match(html,/id="v20-volume-mode"/);
 assert.match(html,/openPlayStoreRating/);
 console.log("Verified V20 optional volume and rating UI in copied bundle.");
+
+assert.equal((html.match(/class="v21-star" data-rating=/g)||[]).length,5);
+
+const iqamaSha='7ed7578133a7305097eb3d12dfa0c87e01dec40c4e6de984e086a42c7ea9f2f1';
+const iqamaName='iqama_real_moamen.m4a';
+const iqama=fs.readFileSync(path.join(base,'sounds',iqamaName));
+assert.equal(require('node:crypto').createHash('sha256').update(iqama).digest('hex'),iqamaSha);
+assert.deepEqual(fs.readFileSync(path.join('android/app/src/main/res/raw',iqamaName)),iqama);
+const inlineIqama=html.match(/const SND_IQAMA="data:audio\/mp4;base64,([A-Za-z0-9+/=]+)"/);
+assert.ok(inlineIqama);
+assert.deepEqual(Buffer.from(inlineIqama[1],'base64'),iqama);
+assert.ok(!html.includes('iqama_real_moamen.mp3'));
+assert.ok(!fs.existsSync('android/app/src/main/res/raw/iqama_real_moamen.mp3'));
+console.log('V21 verified identical new iqama in native raw, offline web and HTML, with the original recording quality.');
