@@ -1,0 +1,18 @@
+name: Live radio playback verification
+on:
+  push:
+    branches: ['verify/islamiyat-v22-radio-live']
+jobs:
+  playback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Real secure HLS playback in Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$CHROME_PATH" ]; then npx playwright install chromium; fi
+          node scripts/check-v22-live-radio.cjs
