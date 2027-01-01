@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'4338038a0cc2e01f90e04013fe43f46228cefffb492e11ede0e76fe4d3a9e88a','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'20a586a9efbded613f9c5bed5beb4e971ccd4ef0332f27f99a19db4b8eeb1625','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -172,3 +172,10 @@ assert.deepEqual(Buffer.from(inlineIqama[1],'base64'),iqama);
 assert.ok(!html.includes('iqama_real_moamen.mp3'));
 assert.ok(!fs.existsSync('android/app/src/main/res/raw/iqama_real_moamen.mp3'));
 console.log('V21 verified identical new iqama in native raw, offline web and HTML, with the original recording quality.');
+
+assert.match(html,/https:\/\/service\.webvideocore\.net\/[^" ]+\.m3u8/);
+assert.match(html,/https:\/\/live\.kwikmotion\.com\/sbrksaquranradiolive\/srpksaquranradio\/playlist\.m3u8/);
+assert.doesNotMatch(html,/Radio-Quran-(?:Cairo|Saudi)\.html/);
+assert.match(html,/script src="vendor\/hls-1\.6\.13\.light\.min\.js"/);
+assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'vendor/hls-1.6.13.light.min.js'))).digest('hex'),'3ff29c965f23f6e45d0a33886ea959bd87a9fc4565825e9b7e85270d40fdaaaa');
+console.log('V22 direct Quran radio and bundled HLS engine verified.');
