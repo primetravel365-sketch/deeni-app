@@ -139,7 +139,7 @@ assert.ok(html.indexOf('id="isl-v16-startup-state"')<html.indexOf('id="islamiyat
 assert.equal(html.split('window.showIslamiyatSplashThen=').length,2);
 assert.match(html,/deeni_startup_completed_v16/);
 assert.match(html,/showIslamiyatSplashThen\("islamiyat-gateway",0\)/);
-assert.match(html,/APP_VERSION="V7\.4\.9/);
+assert.match(html,/APP_VERSION="V7\.4\.10/);
 console.log("Verified one-time introduction and direct returning-user gateway in packaged HTML.");
 
 assert.doesNotMatch(html,/if\(!userCoords\)showToast\('📍 يرجى منح الإذن للموقع/);
