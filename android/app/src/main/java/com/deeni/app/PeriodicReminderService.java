@@ -113,8 +113,8 @@ public class PeriodicReminderService extends Service {
             player.setOnErrorListener((p,w,e)->{finish();return true;});
             if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
             safeControls=new SafePlaybackControls(this,ScreenStopGate.Kind.REMINDER,notificationTitle(),this::finish);
-            safeControls.start();
             if(PeriodicVolumePolicy.STOP.equals(volumeMode))previousVolume=audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+            safeControls.start();
             player.start();
             if(PeriodicVolumePolicy.STOP.equals(volumeMode))handler.postDelayed(volumePoll,120L);
             if(!pre)PeriodicReminderScheduler.outcome(this,"playing");
