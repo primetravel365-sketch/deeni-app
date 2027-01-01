@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-// Google Play Console: candidate 21 updates rating selection and iqama audio.
-def islVersionCode = providers.gradleProperty('islVersionCode').orElse('22').get()
+// Google Play Console: candidate 23 fixes the stale iqama preview recording.
+def islVersionCode = providers.gradleProperty('islVersionCode').orElse('23').get()
 if (!(islVersionCode ==~ /[1-9][0-9]*/) || islVersionCode.toBigInteger() > 2100000000) {
     throw new GradleException("Invalid Play version code")
 }
@@ -14,7 +14,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode islVersionCode.toInteger()
-        versionName "7.4.10"
+        versionName "7.4.11"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
