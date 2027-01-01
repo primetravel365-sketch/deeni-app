@@ -70,6 +70,19 @@ const {chromium}=require('playwright');
   assert.equal(await p.locator('#isl-dialog #radio-list a').count(),0);
   assert.equal(await p.evaluate(()=>typeof window.Hls), 'function');
   console.log('PASS: actual radio dialog shows both direct stations, no external links, bundled HLS library loaded.');
+  // Regression: exercise the real prayer-specific preview buttons, not just the embedded file.
+  await p.evaluate(()=>{closePrayerNotifSettings();activate('settings');openPrayerNotifSettings();});
+  const prayerSelect=p.locator('#prayer-notif-selected');
+  for(const key of ['fajr','dhuhr','asr','maghrib','isha']){
+    await prayerSelect.selectOption(key);
+    const preview=p.locator('#pn-toggle-preview-'+key);
+    await preview.click();
+    assert.equal(await p.evaluate(()=>rowPreviewAudio.src===SND_IQAMA),true,'Wrong iqama played: '+key);
+    assert.equal(await p.evaluate(()=>!Object.hasOwn(window.islamiyatPreviewAudio,'iqama')),true);
+    await p.evaluate(()=>stopRowPreview());
+  }
+  await p.evaluate(()=>closePrayerNotifSettings());
+  console.log('PASS: every real settings iqama preview button points to the new recording, with no stale fallback.');
   console.log('PASS: actual mobile settings UI; native rate call and failure feedback; default, two opt-in volume choices, persisted after reload, failed save rollback, language switching.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
