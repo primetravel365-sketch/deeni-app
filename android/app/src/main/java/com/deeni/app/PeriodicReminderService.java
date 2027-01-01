@@ -26,12 +26,37 @@ public class PeriodicReminderService extends Service {
     private SafePlaybackControls safeControls;
     private long activeToken;
     private AudioManager audio;
+    private String volumeMode=PeriodicVolumePolicy.NOTIFICATION;
+    private int previousVolume=-1;
+    // Only sample the public media-stream volume during a spoken periodic reminder.
+    // This observes changes, not hardware events, and never changes system volume.
+    private final Runnable volumePoll=new Runnable(){
+        @Override public void run(){
+            if(running!=PeriodicReminderService.this||prePrayer>=0||player==null||audio==null||
+                !PeriodicVolumePolicy.STOP.equals(volumeMode))return;
+            if(!PeriodicVolumePolicy.STOP.equals(PeriodicVolumeSettings.read(PeriodicReminderService.this)))return;
+            try{
+                int current=audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+                if(PeriodicVolumePolicy.shouldStop(volumeMode,previousVolume,current)){finish();return;}
+                previousVolume=current;
+            }catch(Exception ignored){return;}
+            handler.postDelayed(this,120L);
+        }
+    };
     private AudioFocusRequest focus;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final AudioManager.OnAudioFocusChangeListener focusListener=change->{if(change<0)finish();};
     static final int[] SOUNDS={R.raw.periodic_reminder_sound,R.raw.periodic_salawat,R.raw.periodic_istighfar,R.raw.periodic_tasbih,R.raw.periodic_lailaha};
     @Override public IBinder onBind(Intent i){return null;}
     static boolean isPlaying(){return running!=null&&running.player!=null;}
+    static boolean isMediaVolumeReminderPlaying(){
+        PeriodicReminderService service=running;
+        return service!=null&&service.player!=null&&service.prePrayer<0&&PeriodicVolumePolicy.usesMedia(service.volumeMode);
+    }
+    static boolean isStopOnVolumeReminderPlaying(){
+        PeriodicReminderService service=running;
+        return service!=null&&service.player!=null&&service.prePrayer<0&&PeriodicVolumePolicy.STOP.equals(service.volumeMode);
+    }
     static void stopPlayback(Context c){
         PeriodicReminderService service=running;
         if(service!=null)service.finish();
@@ -55,14 +80,23 @@ public class PeriodicReminderService extends Service {
         if((!pre&&!PeriodicReminderScheduler.canPlay(this,generation))||PeriodicReminderScheduler.prayerHasPriority(this)||!PeriodicReminderScheduler.permitted(this)){finish();return START_NOT_STICKY;}
         running=this;
         try{
-            AudioAttributes attr=new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            volumeMode=pre?PeriodicVolumePolicy.NOTIFICATION:PeriodicVolumeSettings.read(this);
+            boolean mediaVolume=PeriodicVolumePolicy.usesMedia(volumeMode);
+            AudioAttributes attr=new AudioAttributes.Builder().setUsage(mediaVolume?AudioAttributes.USAGE_MEDIA:AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
             audio=(AudioManager)getSystemService(AUDIO_SERVICE);
             if(audio==null||audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL){if(!pre)PeriodicReminderScheduler.outcome(this,"ringer_silent");finish();return START_NOT_STICKY;}
+            // Media usage must not bypass a user's existing Do Not Disturb choice.
+            if(mediaVolume){
+                NotificationManager notifications=getSystemService(NotificationManager.class);
+                if(notifications!=null&&notifications.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_ALL){
+                    PeriodicReminderScheduler.outcome(this,"ringer_silent");finish();return START_NOT_STICKY;
+                }
+            }
             int granted;
             if(Build.VERSION.SDK_INT>=26){
                 focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attr).setOnAudioFocusChangeListener(focusListener).build();
                 granted=audio.requestAudioFocus(focus);
-            }else granted=audio.requestAudioFocus(focusListener,AudioManager.STREAM_NOTIFICATION,AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            }else granted=audio.requestAudioFocus(focusListener,mediaVolume?AudioManager.STREAM_MUSIC:AudioManager.STREAM_NOTIFICATION,AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
             if(granted!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED||PeriodicReminderScheduler.prayerHasPriority(this)){
                 finish();if(!pre&&!PeriodicReminderScheduler.prayerHasPriority(this))PeriodicReminderNotice.show(this,generation);return START_NOT_STICKY;
             }
@@ -80,7 +114,9 @@ public class PeriodicReminderService extends Service {
             if(PeriodicReminderScheduler.prayerHasPriority(this)||(!pre&&!PeriodicReminderScheduler.canPlay(this,generation))){finish();return START_NOT_STICKY;}
             safeControls=new SafePlaybackControls(this,ScreenStopGate.Kind.REMINDER,notificationTitle(),this::finish);
             safeControls.start();
+            if(PeriodicVolumePolicy.STOP.equals(volumeMode))previousVolume=audio.getStreamVolume(AudioManager.STREAM_MUSIC);
             player.start();
+            if(PeriodicVolumePolicy.STOP.equals(volumeMode))handler.postDelayed(volumePoll,120L);
             if(!pre)PeriodicReminderScheduler.outcome(this,"playing");
             updateNotification();
             if(!pre)PrayerExtras.prefs(this).edit().putInt("periodic_index",(index+1)%SOUNDS.length).apply();
@@ -124,7 +160,7 @@ public class PeriodicReminderService extends Service {
         handler.removeCallbacksAndMessages(null);
         if(player!=null){try{player.stop();}catch(Exception ignored){}try{player.release();}catch(Exception ignored){}player=null;}
         if(audio!=null){try{if(Build.VERSION.SDK_INT>=26&&focus!=null)audio.abandonAudioFocusRequest(focus);else audio.abandonAudioFocus(focusListener);}catch(Exception ignored){}}
-        focus=null;audio=null;
+        focus=null;audio=null;previousVolume=-1;volumeMode=PeriodicVolumePolicy.NOTIFICATION;
     }
     private void finish(){
         release();if(running==this)running=null;

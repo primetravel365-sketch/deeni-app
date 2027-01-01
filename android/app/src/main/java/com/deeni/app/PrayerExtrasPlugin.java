@@ -18,6 +18,28 @@ public class PrayerExtrasPlugin extends Plugin {
         JSObject result=new JSObject();result.put("enabled",enabled);call.resolve(result);
       });
     }
+    @PluginMethod public void openPlayStoreRating(PluginCall call){
+      getActivity().runOnUiThread(()->{
+        String id=getContext().getPackageName();
+        try{
+          Intent market=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("market://details?id="+id)).setPackage("com.android.vending");
+          getActivity().startActivity(market);
+          call.resolve();return;
+        }catch(android.content.ActivityNotFoundException|SecurityException unavailable){/* HTTPS fallback */}
+        try{
+          getActivity().startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/apps/details?id="+id)));
+          call.resolve();
+        }catch(Exception e){call.reject("Play Store unavailable",e);}
+      });
+    }
+    @PluginMethod public void getPeriodicVolumeMode(PluginCall call){
+      JSObject result=new JSObject();result.put("mode",PeriodicVolumeSettings.read(getContext()));call.resolve(result);
+    }
+    @PluginMethod public void setPeriodicVolumeMode(PluginCall call){
+      String mode=call.getString("mode","");
+      if(!PeriodicVolumeSettings.save(getContext(),mode)){call.reject("Reminder volume setting not saved");return;}
+      JSObject result=new JSObject();result.put("mode",PeriodicVolumeSettings.read(getContext()));call.resolve(result);
+    }
     @PluginMethod public void getSafeAudioSettings(PluginCall call){
       SafeAudioPreferences.clearRetiredConsent(getContext());
       call.resolve(SafeAudioPreferences.status(getContext()));

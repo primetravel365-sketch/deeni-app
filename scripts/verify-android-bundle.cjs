@@ -9,7 +9,7 @@ const integrated=html.includes('<!-- islamiyat-review-integrated-html -->');
 // The APK must contain precisely the reviewed HTML, not an earlier transformed bundle.
 const reviewManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'review-2026-12-23-v2-parts','manifest.json'),'utf8'));
 const copiedHash=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex');
-assert.equal(copiedHash,'d9415fb33cef4ac4a84edf7c7ef1e65224e6c1c19a3532b473f63bd3a0e6edaf','APK HTML differs from the approved review file');
+assert.equal(copiedHash,'52744c93c1f1b6274218f05630d93c5694a0d1167bee7f1b22d259f2daf9cbad','APK HTML differs from the approved review file');
 
 if(integrated){
   assert.ok(!html.includes('id="home-daily-dua"'), 'Removed daily dua control must stay absent');
@@ -139,7 +139,7 @@ assert.ok(html.indexOf('id="isl-v16-startup-state"')<html.indexOf('id="islamiyat
 assert.equal(html.split('window.showIslamiyatSplashThen=').length,2);
 assert.match(html,/deeni_startup_completed_v16/);
 assert.match(html,/showIslamiyatSplashThen\("islamiyat-gateway",0\)/);
-assert.match(html,/APP_VERSION="V7\.4\.7/);
+assert.match(html,/APP_VERSION="V7\.4\.8/);
 console.log("Verified one-time introduction and direct returning-user gateway in packaged HTML.");
 
 assert.doesNotMatch(html,/if\(!userCoords\)showToast\('📍 يرجى منح الإذن للموقع/);
@@ -153,3 +153,8 @@ assert.match(periodicScheduler,/media service start rejected|Media service start
 assert.match(periodicNotice,/ch.setSound\(sound,attr\)/);
 assert.match(periodicNotice,/PeriodicReminderScheduler.canPlay\(c,generation\)/);
 console.log("Verified periodic audible fallback, native save confirmation and no false startup location prompt.");
+
+assert.match(html,/id="v20-rate-button"/);
+assert.match(html,/id="v20-volume-mode"/);
+assert.match(html,/openPlayStoreRating/);
+console.log("Verified V20 optional volume and rating UI in copied bundle.");

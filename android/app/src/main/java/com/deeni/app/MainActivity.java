@@ -41,7 +41,10 @@ public class MainActivity extends BridgeActivity {
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
-        int decision=gate.decide(event.getKeyCode(),event.getAction(),event.getRepeatCount(),PrayerExtras.quick(this),ownAudioPlaying());
+        // A separate media-volume choice governs periodic reminders instead of the old in-app global stop.
+        boolean onlyMediaReminder=PeriodicReminderService.isMediaVolumeReminderPlaying()&&
+                !AzanPlaybackService.isPrayerPlaying()&&!canStopOwnWebAudio();
+        int decision=gate.decide(event.getKeyCode(),event.getAction(),event.getRepeatCount(),onlyMediaReminder?PeriodicReminderService.isStopOnVolumeReminderPlaying():PrayerExtras.quick(this),ownAudioPlaying());
         if(decision==VolumeStopGate.STOP_AND_CONSUME)stopOwnAudio(this);
         return decision!=VolumeStopGate.PASS||super.dispatchKeyEvent(event);
     }
