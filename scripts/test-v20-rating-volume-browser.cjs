@@ -63,13 +63,6 @@ const {chromium}=require('playwright');
   }
   await p.evaluate(()=>document.documentElement.lang='ar');
   await p.waitForFunction(()=>document.getElementById('v20-rate-title').textContent==='قيّم تطبيق إسلاميات');
-  await p.evaluate(()=>{activate('radio');window.openHomeRadios()});
-  await p.waitForFunction(()=>document.querySelector('#isl-dialog.open #radio-list:not([hidden])'));
-  const stationButtons=p.locator('#isl-dialog #radio-list button[data-radio-station]');
-  assert.equal(await stationButtons.count(),2);assert.ok(await stationButtons.nth(0).isVisible());assert.ok(await stationButtons.nth(1).isVisible());
-  assert.equal(await p.locator('#isl-dialog #radio-list a').count(),0);
-  assert.equal(await p.evaluate(()=>typeof window.Hls), 'function');
-  console.log('PASS: actual radio dialog shows both direct stations, no external links, bundled HLS library loaded.');
   // Regression: exercise the real prayer-specific preview buttons, not just the embedded file.
   await p.evaluate(()=>{closePrayerNotifSettings();activate('settings');openPrayerNotifSettings();});
   const prayerSelect=p.locator('#prayer-notif-selected');
@@ -83,6 +76,13 @@ const {chromium}=require('playwright');
   }
   await p.evaluate(()=>closePrayerNotifSettings());
   console.log('PASS: every real settings iqama preview button points to the new recording, with no stale fallback.');
+  await p.evaluate(()=>{activate('radio');window.openHomeRadios()});
+  await p.waitForFunction(()=>document.querySelector('#isl-dialog.open #radio-list:not([hidden])'));
+  const stationButtons=p.locator('#isl-dialog #radio-list button[data-radio-station]');
+  assert.equal(await stationButtons.count(),2);assert.ok(await stationButtons.nth(0).isVisible());assert.ok(await stationButtons.nth(1).isVisible());
+  assert.equal(await p.locator('#isl-dialog #radio-list a').count(),0);
+  assert.equal(await p.evaluate(()=>typeof window.Hls), 'function');
+  console.log('PASS: actual radio dialog shows both direct stations, no external links, bundled HLS library loaded.');
   console.log('PASS: actual mobile settings UI; native rate call and failure feedback; default, two opt-in volume choices, persisted after reload, failed save rollback, language switching.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
